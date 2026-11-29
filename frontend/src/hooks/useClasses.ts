@@ -32,9 +32,12 @@ export function useGradeLevels() {
 /**
  * Lấy danh sách lớp học đang hoạt động theo thứ tự khối và tên (GET /api/classes)
  */
-export function useClasses() {
+export function useClasses(enabled = true) {
   return useApiQuery<ClassResponse[]>({
     queryKey: CLASSES_QUERY_KEY,
+    enabled,
+    // 403 (vai trò không được xem) thử lại cũng vô ích.
+    retry: (failureCount, error) => error.status !== 403 && failureCount < 3,
     queryFn: async () => {
       const response = await apiClient.get<ApiResponse<ClassResponse[]>>("/api/classes");
       return response.data.data ?? [];
