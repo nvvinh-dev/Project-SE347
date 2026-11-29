@@ -374,7 +374,7 @@ export default function AdminClassesPage() {
                       <span
                         id={`grade-level-heading-${gradeLevel.id}`}
                         tabIndex={-1}
-                        className="focus:outline-none"
+                        className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                       >
                         Khối {gradeLevel.name}
                       </span>

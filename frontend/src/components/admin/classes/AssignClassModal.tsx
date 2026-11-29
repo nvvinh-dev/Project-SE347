@@ -194,6 +194,10 @@ export function AssignClassModal({
                   const isSelected = targetClassId === cls.id;
                   const isCurrent = placement.classId === cls.id;
                   const fits = fitsAgeRange(ageInMonths, cls.minAgeMonths, cls.maxAgeMonths);
+                  const isFull =
+                    cls.maxCapacity !== null && !isCurrent && cls.childCount >= cls.maxCapacity;
+                  const isUnderMin =
+                    cls.minCapacity !== null && cls.childCount < cls.minCapacity;
 
                   const theme = getGradeLevelTheme({
                     gradeLevelId: cls.gradeLevel.id,
@@ -244,12 +248,23 @@ export function AssignClassModal({
                                 ✓ Khớp độ tuổi
                               </span>
                             )}
+                            {isFull && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-bg text-danger border border-danger-border">
+                                Đã đủ sĩ số
+                              </span>
+                            )}
+                            {isUnderMin && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/80">
+                                Dưới tối thiểu ({cls.childCount}/{cls.minCapacity})
+                              </span>
+                            )}
                           </div>
                           <p className="text-[11px] text-muted mt-0.5">
                             Độ tuổi quy định: {cls.minAgeMonths} ≤ tuổi &lt; {cls.maxAgeMonths} tháng ·{" "}
                             {cls.maxCapacity !== null
                               ? `${cls.childCount}/${cls.maxCapacity} trẻ`
                               : `${cls.childCount} trẻ`}
+                            {cls.minCapacity !== null ? ` · tối thiểu ${cls.minCapacity}` : ""}
                           </p>
                         </div>
                       </div>
@@ -317,9 +332,35 @@ export function AssignClassModal({
               </div>
             )}
 
+          {/* Gợi ý nếu chọn lớp đã đủ sĩ số tối đa */}
+          {targetClassId !== null &&
+            targetClassId !== placement.classId &&
+            (() => {
+              const selectedTargetClass = classes.find((c) => c.id === targetClassId);
+              if (
+                !selectedTargetClass ||
+                selectedTargetClass.maxCapacity === null ||
+                selectedTargetClass.childCount < selectedTargetClass.maxCapacity
+              ) {
+                return null;
+              }
+              return (
+                <div className="p-3 rounded-xl bg-danger-bg border border-danger-border text-[11px] text-danger flex items-start gap-2">
+                  <span className="shrink-0 mt-0.5">🚫</span>
+                  <div className="leading-relaxed">
+                    Lưu ý: Lớp <strong>{selectedTargetClass.name}</strong> hiện đã đạt sĩ số tối đa (
+                    {selectedTargetClass.childCount}/{selectedTargetClass.maxCapacity} trẻ).
+                  </div>
+                </div>
+              );
+            })()}
+
           {/* Thông báo lỗi từ server */}
           {serverError && (
-            <div className="p-3 rounded-xl bg-danger-bg border border-danger-border text-xs text-danger flex items-start gap-2">
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-danger-bg border border-danger-border text-xs text-danger flex items-start gap-2"
+            >
               <span className="shrink-0 mt-0.5">⚠️</span>
               <div className="leading-relaxed">{serverError}</div>
             </div>
