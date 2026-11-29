@@ -281,7 +281,7 @@ function ClassBatchForm({
     </div>
   );
   return <ConfirmDialog isOpen title={date ? "Xác nhận điểm danh cả lớp" : "Ghi sức khỏe nhanh cả lớp"}
-    description={content} layout="stacked" compactHeader isLoading={working}
+    description={content} layout="stacked" compactHeader isLoading={working} hideCancel={done}
     confirmText={done || unavailable || loading ? "Đóng" : date ? "Xác nhận lưu" : "Lưu"}
     onClose={() => { if (!lock.current) onClose(); }}
     onConfirm={() => {
