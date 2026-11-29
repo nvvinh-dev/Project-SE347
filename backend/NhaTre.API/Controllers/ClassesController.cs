@@ -4,6 +4,7 @@ using FluentValidation;
 using NhaTre.Application.Common;
 using NhaTre.Application.DTOs.Classes;
 using NhaTre.Application.Interfaces;
+using NhaTre.Application.Validators;
 using NhaTre.Domain.Constants;
 
 namespace NhaTre.API.Controllers;
@@ -24,6 +25,7 @@ public class ClassesController : ControllerBase
     private readonly IClassService _classService;
     private readonly IValidator<SaveClassRequest> _saveClassValidator;
     private readonly IValidator<AssignClassRequest> _assignClassValidator;
+    private readonly IValidator<BatchAssignClassRequest> _batchAssignClassValidator;
     private readonly IValidator<AssignHomeroomTeacherRequest> _assignHomeroomTeacherValidator;
     private readonly IValidator<AssignAssistantTeachersRequest> _assignAssistantTeachersValidator;
 
@@ -31,12 +33,14 @@ public class ClassesController : ControllerBase
         IClassService classService,
         IValidator<SaveClassRequest> saveClassValidator,
         IValidator<AssignClassRequest> assignClassValidator,
+        IValidator<BatchAssignClassRequest> batchAssignClassValidator,
         IValidator<AssignHomeroomTeacherRequest> assignHomeroomTeacherValidator,
         IValidator<AssignAssistantTeachersRequest> assignAssistantTeachersValidator)
     {
         _classService = classService;
         _saveClassValidator = saveClassValidator;
         _assignClassValidator = assignClassValidator;
+        _batchAssignClassValidator = batchAssignClassValidator;
         _assignHomeroomTeacherValidator = assignHomeroomTeacherValidator;
         _assignAssistantTeachersValidator = assignAssistantTeachersValidator;
     }
@@ -225,6 +229,44 @@ public class ClassesController : ControllerBase
             ClassOutcome.ClassChanged => Conflict(ApiResponse<ClassPlacementResponse>.Fail(
                 "Thông tin của lớp vừa được cập nhật. Vui lòng tải lại rồi thử lại.")),
             _ => throw new InvalidOperationException($"Kết quả xếp lớp không xử lý: {result.Outcome}")
+        };
+    }
+
+    // D39 mục 21: xếp tối đa 50 trẻ vào một lớp, tất cả hoặc không (AC-CLASS-13). Status code như route từng
+    // trẻ; sai tuổi hay trẻ đã ở lớp này thì message nêu họ tên những trẻ cần bỏ khỏi lô. Route "batch" không
+    // khớp ràng buộc {childId:guid} của route trên nên hai route không lẫn nhau
+    [HttpPut("class-placements/batch")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyList<ClassPlacementResponse>>>> AssignClassBatch(
+        [FromBody] BatchAssignClassRequest request)
+    {
+        var validationResult = await _batchAssignClassValidator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+            return BadRequest(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail(
+                BatchRequests.ErrorMessages(validationResult)));
+
+        var result = await _classService.AssignClassBatchAsync(request);
+        var childNames = string.Join(", ", result.InvalidChildNames ?? []);
+
+        return result.Outcome switch
+        {
+            ClassOutcome.Success => Ok(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Ok(result.Placements!)),
+            ClassOutcome.ChildNotFound => NotFound(
+                ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail("Không tìm thấy trẻ.")),
+            ClassOutcome.ClassNotFound => NotFound(
+                ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail("Không tìm thấy lớp học.")),
+            ClassOutcome.AgeMismatch => BadRequest(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail(
+                $"Tuổi của trẻ không khớp độ tuổi của lớp này: {childNames}. Không trẻ nào được xếp.")),
+            ClassOutcome.ClassArchived => Conflict(
+                ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail(ClassArchivedMessage)),
+            ClassOutcome.AlreadyInClass => Conflict(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail(
+                $"Có trẻ đã ở lớp này: {childNames}. Không trẻ nào được xếp.")),
+            ClassOutcome.ClassFull => Conflict(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail(
+                "Lớp không đủ chỗ cho tất cả trẻ đã chọn theo sĩ số tối đa. Không trẻ nào được xếp.")),
+            ClassOutcome.ChildChanged => Conflict(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail(
+                "Thông tin của trẻ vừa được cập nhật nên chưa xếp trẻ nào. Vui lòng tải lại rồi thử lại.")),
+            ClassOutcome.ClassChanged => Conflict(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Fail(
+                "Thông tin của lớp vừa được cập nhật nên chưa xếp trẻ nào. Vui lòng tải lại rồi thử lại.")),
+            _ => throw new InvalidOperationException($"Kết quả xếp nhiều trẻ không xử lý: {result.Outcome}")
         };
     }
 }

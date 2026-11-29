@@ -168,6 +168,12 @@ public class ClassRepository : IClassRepository
             .FirstOrDefaultAsync();
     }
 
+    public async Task<IReadOnlyList<ClassPlacementResponse>> FindPlacementsAsync(IReadOnlyCollection<Guid> childIds)
+    {
+        return await SelectPlacements(_dbContext.Children.AsNoTracking().Where(c => childIds.Contains(c.Id)))
+            .ToListAsync();
+    }
+
     public async Task<ClassOutcome> AssignClassAsync(
         Guid childId, Guid classId, short expectedGradeLevelId, DateOnly expectedDateOfBirth)
     {
@@ -197,6 +203,60 @@ public class ClassRepository : IClassRepository
 
         if (updatedRows != 1)
             return ClassOutcome.ChildChanged;
+
+        await transaction.CommitAsync();
+        return ClassOutcome.Success;
+    }
+
+    public async Task<ClassOutcome> AssignClassBatchAsync(
+        Guid classId, short expectedGradeLevelId, IReadOnlyDictionary<Guid, DateOnly> expectedDatesOfBirth)
+    {
+        var childIds = expectedDatesOfBirth.Keys.ToArray();
+
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+
+        // Thoát mà không commit ở bất kỳ bước nào: transaction tự rollback, không trẻ nào được xếp
+        var lockedClass = await LockClassAsync(classId);
+
+        if (lockedClass is null)
+            return ClassOutcome.ClassNotFound;
+
+        if (lockedClass.ArchivedAtUtc is not null)
+            return ClassOutcome.ClassArchived;
+
+        if (lockedClass.GradeLevelId != expectedGradeLevelId)
+            return ClassOutcome.ClassChanged;
+
+        // BR-CLASS-06: lớp phải đủ chỗ cho cả lô (AC-CLASS-13 a). Đếm sau khi khóa như AssignClassAsync. Trẻ trong
+        // lô không tính vào số trẻ đang có, kể cả trẻ vừa được xếp vào lớp này giữa lúc Service đọc và lúc khóa
+        if (lockedClass.MaxCapacity is { } maxCapacity
+            && await _dbContext.Children.CountAsync(c => c.ClassId == classId && !childIds.Contains(c.Id))
+                + childIds.Length > maxCapacity)
+            return ClassOutcome.ClassFull;
+
+        // Khóa dòng các trẻ rồi mới đọc ngày sinh, thay cho điều kiện date_of_birth trong UPDATE của route từng trẻ
+        // (mỗi trẻ một ngày sinh, một câu UPDATE không ghép cặp được): Kế toán sửa ngày sinh sau lúc này phải chờ
+        // lô commit. Khóa theo thứ tự id nên hai lô có trẻ chung chờ nhau chứ không deadlock. FOR NO KEY UPDATE
+        // đúng bằng khóa câu UPDATE class_id bên dưới tự lấy, nên không chặn thêm thao tác nào, ví dụ ghi bản điểm
+        // danh có khóa ngoại trỏ tới trẻ vẫn chạy
+        await _dbContext.Database
+            .SqlQuery<Guid>(
+                $"SELECT id AS \"Value\" FROM children WHERE id = ANY({childIds}) ORDER BY id FOR NO KEY UPDATE")
+            .ToListAsync();
+
+        var currentDatesOfBirth = await _dbContext.Children
+            .AsNoTracking()
+            .Where(c => childIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.DateOfBirth })
+            .ToListAsync();
+
+        if (currentDatesOfBirth.Count != childIds.Length
+            || currentDatesOfBirth.Any(c => c.DateOfBirth != expectedDatesOfBirth[c.Id]))
+            return ClassOutcome.ChildChanged;
+
+        await _dbContext.Children
+            .Where(c => childIds.Contains(c.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.ClassId, (Guid?)classId));
 
         await transaction.CommitAsync();
         return ClassOutcome.Success;
