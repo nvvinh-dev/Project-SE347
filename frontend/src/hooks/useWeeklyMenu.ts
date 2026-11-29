@@ -2,13 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { apiClient, ApiError, toApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
-import type { CreateWeeklyMenuRequest, UpdateWeeklyMenuRequest, WeeklyMenuResponse } from "@/types/menu";
+import type { Allergen, CreateWeeklyMenuRequest, UpdateWeeklyMenuRequest, WeeklyMenuResponse } from "@/types/menu";
 import { useApiMutation, useApiQuery } from "./useApiQuery";
 
 export const WEEKLY_MENU_QUERY_KEY = ["weekly-menus"] as const;
 const menuKey = (userId: string | undefined, week: string) => [...WEEKLY_MENU_QUERY_KEY, userId, week];
 
-function readMenu(response: ApiResponse<WeeklyMenuResponse>, status: number, fallbackMessage: string) {
+function readData<T>(response: ApiResponse<T>, status: number, fallbackMessage: string) {
   if (!response.success || !response.data) {
     throw new ApiError(response.message ?? fallbackMessage, response.errors, status);
   }
@@ -26,7 +26,7 @@ export function useWeeklyMenu(weekStartDate: string) {
         const response = await apiClient.get<ApiResponse<WeeklyMenuResponse>>("/api/weekly-menus", {
           params: { weekStartDate }, signal,
         });
-        return readMenu(response.data, response.status, "Không thể tải thực đơn tuần.");
+        return readData(response.data, response.status, "Không thể tải thực đơn tuần.");
       } catch (error) {
         const apiError = toApiError(error);
         // GET theo tuần: 404 là tuần chưa lập thực đơn, không phải lỗi tải trang.
@@ -37,13 +37,26 @@ export function useWeeklyMenu(weekStartDate: string) {
   });
 }
 
+/** Danh mục dị nguyên cố định (D39 mục 19) nên chỉ tải một lần mỗi phiên. */
+export function useAllergens() {
+  return useApiQuery<Allergen[]>({
+    queryKey: ["allergens"],
+    staleTime: Infinity,
+    retry: (count, error) => count < 1 && error.status !== 403 && error.status !== 404,
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<ApiResponse<Allergen[]>>("/api/allergens", { signal });
+      return readData(response.data, response.status, "Không thể tải danh mục dị nguyên.");
+    },
+  });
+}
+
 export function useCreateWeeklyMenu() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   return useApiMutation<WeeklyMenuResponse, CreateWeeklyMenuRequest>({
     mutationFn: async (data) => {
       const response = await apiClient.post<ApiResponse<WeeklyMenuResponse>>("/api/weekly-menus", data);
-      return readMenu(response.data, response.status, "Không thể tạo thực đơn tuần.");
+      return readData(response.data, response.status, "Không thể tạo thực đơn tuần.");
     },
     onSuccess: (menu) => {
       queryClient.setQueryData(menuKey(user?.userId, menu.weekStartDate), menu);
@@ -63,7 +76,7 @@ export function useUpdateWeeklyMenu() {
   return useApiMutation<WeeklyMenuResponse, { id: string; weekStartDate: string; data: UpdateWeeklyMenuRequest }>({
     mutationFn: async ({ id, data }) => {
       const response = await apiClient.put<ApiResponse<WeeklyMenuResponse>>(`/api/weekly-menus/${id}`, data);
-      return readMenu(response.data, response.status, "Không thể cập nhật thực đơn tuần.");
+      return readData(response.data, response.status, "Không thể cập nhật thực đơn tuần.");
     },
     onSuccess: (menu) => {
       queryClient.setQueryData(menuKey(user?.userId, menu.weekStartDate), menu);
