@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DataTable, type Column } from "@/components/ui/DataTable";
@@ -29,7 +29,7 @@ const attendanceOptions = Object.entries(ATTENDANCE_STATUS_LABELS).map(([value, 
 
 type Props = { userId: string; date?: string };
 type DialogProps = Props & { onClose: () => void; onUncertain: () => void };
-type Row = { status: AttendanceStatus; mood: string; temperature: string; notes: string };
+type Row = { selected: boolean; status: AttendanceStatus; mood: string; temperature: string; notes: string };
 type Fields = { rows: Row[] };
 type Result = { childId: string; name: string; outcome: string; detail: string };
 
@@ -111,13 +111,15 @@ function ClassBatchForm({
   });
   const records = new Map(today.data?.map((record) => [record.childId, record]));
   const form = useForm<Fields>({
-    defaultValues: { rows: children.map(() => ({ status: "Present", mood: "", temperature: "", notes: "" })) },
+    defaultValues: { rows: children.map(() => ({ selected: true, status: "Present", mood: "", temperature: "", notes: "" })) },
   });
+  const rows = useWatch({ control: form.control, name: "rows" });
   const [results, setResults] = useState<Result[]>([]);
   const [error, setError] = useState<ApiError | null>(null);
   const [working, setWorking] = useState(false);
   const [needsRefresh, setNeedsRefresh] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const [submittedIndexes, setSubmittedIndexes] = useState<number[]>([]);
   const lock = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
   const focusPending = useRef(false);
@@ -137,9 +139,9 @@ function ClassBatchForm({
     });
     return () => { cancelAnimationFrame(frame); cancelAnimationFrame(nextFrame); };
   }, [working, error, results, form]);
-  const mutation = useApiMutation<Result[], Fields>({
+  const mutation = useApiMutation<Result[], Fields & { indexes: number[] }>({
     retry: false,
-    mutationFn: async ({ rows }) => {
+    mutationFn: async ({ rows, indexes }) => {
       if (date) {
         const saved = await checkInBatch(children.map((child, index) => ({
           childId: child.id,
@@ -151,10 +153,10 @@ function ClassBatchForm({
           detail: ATTENDANCE_STATUS_LABELS[attendance.status],
         }));
       }
-      const saved = await createQuickHealthBatch(children.map((child, index) => {
+      const saved = await createQuickHealthBatch(indexes.map((index) => {
         const { mood, notes, temperature } = rows[index];
         if (!isMood(mood)) throw new ApiError("Vui lòng chọn tâm trạng.", null, 400);
-        return { childId: child.id, mood, notes: notes.trim(), temperatureCelsius: temperature.trim() ? Number(temperature) : null };
+        return { childId: children[index].id, mood, notes: notes.trim(), temperatureCelsius: temperature.trim() ? Number(temperature) : null };
       }));
       saved.forEach((record) => saveRecentRecord(userId, {
         id: record.id, childId: record.childId, childFullName: record.childFullName,
@@ -176,8 +178,11 @@ function ClassBatchForm({
     setWorking(true);
     setError(null);
     form.clearErrors();
+    const indexes = children.map((_, index) => index).filter((index) => date || values.rows[index].selected);
+    setSubmittedIndexes(indexes);
     let sent = false;
     try {
+      if (!indexes.length) throw new ApiError("Vui lòng chọn ít nhất một trẻ để ghi nhận sức khỏe.", null, 400);
       const latest = await getClassRoster();
       if (latest.group?.id !== classId || latest.children.length !== children.length ||
         latest.children.some((child, index) => child.id !== children[index].id)) {
@@ -187,7 +192,7 @@ function ClassBatchForm({
         throw new ApiError("Đã sang ngày mới. Vui lòng tải lại màn hình điểm danh.", null, 400);
       }
       sent = true;
-      setResults(await mutation.mutateAsync(values));
+      setResults(await mutation.mutateAsync({ ...values, indexes }));
       if (date) {
         void client.invalidateQueries({ queryKey: ["teacher-attendance", userId] });
         void client.invalidateQueries({ queryKey: ["teacher-attendance-history", userId] });
@@ -198,9 +203,9 @@ function ClassBatchForm({
       if (sent && problem.status === 400) {
         for (const message of problem.errors ?? []) {
           const match = /^items\[(\d+)\]\.(status|mood|temperatureCelsius|notes):\s*(.+)$/.exec(message);
-          if (!match || Number(match[1]) >= children.length) continue;
+          if (!match || Number(match[1]) >= indexes.length) continue;
           const field = match[2] === "temperatureCelsius" ? "temperature" : match[2] as "status" | "mood" | "notes";
-          const path = `rows.${Number(match[1])}.${field}` as const;
+          const path = `rows.${indexes[Number(match[1])]}.${field}` as const;
           form.setError(path, { type: "server", message: match[3] });
           focusField.current ??= path;
         }
@@ -227,9 +232,23 @@ function ClassBatchForm({
       const row = form.formState.errors.rows?.[index];
       const fieldId = `${id}-${index}`;
       const existing = records.get(child.id);
+      const selected = rows[index]?.selected ?? true;
       return (
         <div className="min-w-0 space-y-2">
-          <p className="break-words font-semibold">{child.fullName}</p>
+          {date ? <p className="break-words font-semibold">{child.fullName}</p> : (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2">
+              <span className="w-4 shrink-0">
+                <Input type="checkbox" checked={selected} className="h-4 w-4 p-0 accent-brand"
+                  aria-label={`Ghi nhận sức khỏe cho ${child.fullName}`}
+                  onChange={(event) => {
+                    form.setValue(`rows.${index}.selected`, event.target.checked);
+                    form.clearErrors(`rows.${index}`);
+                    setError(null);
+                  }} />
+              </span>
+              <span className="break-words font-semibold">{child.fullName}</span>
+            </label>
+          )}
           {date ? (existing ? (
             <p className="text-muted">Đã điểm danh · {ATTENDANCE_STATUS_LABELS[existing.status]}</p>
           ) : (
@@ -239,23 +258,23 @@ function ClassBatchForm({
                 {...form.register(`rows.${index}.status`)} />
             </FormField>
           )) : (
-            <div className="min-w-0 space-y-2">
-              <FormField id={`${fieldId}-mood`} label="Tâm trạng" required error={row?.mood?.message}>
+            <fieldset disabled={!selected} className="min-w-0 space-y-2">
+              <FormField id={`${fieldId}-mood`} label="Tâm trạng" required={selected} error={row?.mood?.message}>
                 <Select id={`${fieldId}-mood`} aria-label={`Tâm trạng của ${child.fullName}`}
                   options={[...MOOD_OPTIONS]} placeholder="Chọn tâm trạng" className="min-h-11" error={row?.mood?.message}
-                  {...form.register(`rows.${index}.mood`, { validate: (value) => isMood(value) || "Vui lòng chọn tâm trạng." })} />
+                  {...form.register(`rows.${index}.mood`, { validate: (value) => !form.getValues(`rows.${index}.selected`) || isMood(value) || "Vui lòng chọn tâm trạng." })} />
               </FormField>
               <FormField id={`${fieldId}-temperature`} label="Nhiệt độ (°C)" error={row?.temperature?.message}>
                 <Input id={`${fieldId}-temperature`} aria-label={`Nhiệt độ của ${child.fullName}`} className="min-h-11"
                   type="number" min={30} max={45} step={0.1} error={row?.temperature?.message}
-                  {...form.register(`rows.${index}.temperature`, { validate: validateTemperature })} />
+                  {...form.register(`rows.${index}.temperature`, { validate: (value) => !form.getValues(`rows.${index}.selected`) || validateTemperature(value) })} />
               </FormField>
-              <FormField id={`${fieldId}-notes`} label="Ghi chú" required error={row?.notes?.message}>
+              <FormField id={`${fieldId}-notes`} label="Ghi chú" required={selected} error={row?.notes?.message}>
                 <Textarea id={`${fieldId}-notes`} aria-label={`Ghi chú cho ${child.fullName}`} rows={2}
                   className="block min-h-20 resize-none" error={row?.notes?.message}
-                  {...form.register(`rows.${index}.notes`, { validate: validateNotes })} />
+                  {...form.register(`rows.${index}.notes`, { validate: (value) => !form.getValues(`rows.${index}.selected`) || validateNotes(value) })} />
               </FormField>
-            </div>
+            </fieldset>
           )}
         </div>
       );
@@ -269,6 +288,7 @@ function ClassBatchForm({
   const content = (
     <div className="max-h-[calc(100dvh-15rem)] min-h-20 min-w-0 space-y-3 overflow-y-auto">
       <h2 className="break-words text-base font-semibold text-foreground">{className} · {children.length} trẻ</h2>
+      {!date && !done && <p>Đã chọn {rows.filter((row) => row.selected).length}/{children.length} trẻ. Chỉ điền và lưu cho trẻ được chọn.</p>}
       {!done && date && !loading && !unavailable && <p>Trẻ chưa điểm danh được chọn sẵn Có mặt. Hãy đổi trạng thái của trẻ vắng trước khi xác nhận.</p>}
       <div ref={notice} tabIndex={-1} className="space-y-2">
         {error && <div role="alert" className="space-y-1 rounded-lg bg-danger-bg p-3 text-sm text-danger">
@@ -276,7 +296,7 @@ function ClassBatchForm({
           {!!error.errors?.length && <ul className="list-inside list-disc">
             {error.errors.map((message, index) => {
               const match = /^items\[(\d+)\](?:\.\w+)?:\s*(.+)$/.exec(message);
-              const child = match && children[Number(match[1])];
+              const child = match && children[submittedIndexes[Number(match[1])]];
               return <li key={index}>{child && match ? `${child.fullName}: ${match[2]}` : message}</li>;
             })}
           </ul>}
