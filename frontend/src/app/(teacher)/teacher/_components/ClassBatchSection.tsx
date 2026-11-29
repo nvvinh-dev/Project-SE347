@@ -59,7 +59,7 @@ export function ClassBatchButton({ disabled, ...props }: Props & { disabled?: bo
         disabled={disabled || blocked} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {props.date ? "Điểm danh cả lớp" : "Ghi sức khỏe nhanh cả lớp"}
       </Button>
-      {blocked && <p ref={blockedNotice} tabIndex={-1} role="status" className="text-sm text-warning">
+      {blocked && <p ref={blockedNotice} tabIndex={-1} role="status" className="text-sm text-warning sm:basis-full">
         Lượt lưu trước chưa rõ kết quả. Hãy kiểm tra bản ghi đã lưu và tải lại trang trước khi ghi tiếp.
       </p>}
       {open && createPortal(<ClassBatchRoster {...props} onClose={close} onUncertain={() => setBlocked(true)} />, document.body)}
@@ -186,7 +186,7 @@ function ClassBatchForm({
       const latest = await getClassRoster();
       if (latest.group?.id !== classId || latest.children.length !== children.length ||
         latest.children.some((child, index) => child.id !== children[index].id)) {
-        throw new ApiError("Danh sách lớp vừa thay đổi. Vui lòng kiểm tra lại trước khi lưu.", null, 409);
+        throw new ApiError("Danh sách lớp vừa thay đổi. Hãy đóng và mở lại hộp thoại để tải danh sách mới trước khi lưu.", null, 409);
       }
       if (date && getVietnamDate() !== date) {
         throw new ApiError("Đã sang ngày mới. Vui lòng tải lại màn hình điểm danh.", null, 400);
@@ -258,7 +258,7 @@ function ClassBatchForm({
                 {...form.register(`rows.${index}.status`)} />
             </FormField>
           )) : (
-            <fieldset disabled={!selected} className="min-w-0 space-y-2">
+            <fieldset hidden={!selected} disabled={!selected} className="min-w-0 space-y-2">
               <FormField id={`${fieldId}-mood`} label="Tâm trạng" required={selected} error={row?.mood?.message}>
                 <Select id={`${fieldId}-mood`} aria-label={`Tâm trạng của ${child.fullName}`}
                   options={[...MOOD_OPTIONS]} placeholder="Chọn tâm trạng" className="min-h-11" error={row?.mood?.message}
@@ -312,7 +312,7 @@ function ClassBatchForm({
           key: "name", header: "Kết quả từng trẻ", className: "whitespace-normal",
           render: (row) => <div className="break-words"><p className="font-semibold">{row.name}</p><p>{row.outcome} · {row.detail}</p></div>,
         }]} />
-      ) : allDone ? <StatusMessage status="empty" message="Cả lớp đã điểm danh hôm nay." /> : !unavailable && (
+      ) : allDone ? <StatusMessage status="empty" title="Cả lớp đã điểm danh" message="Cả lớp đã điểm danh hôm nay." /> : !unavailable && (
         <form noValidate onSubmit={(event) => event.preventDefault()}>
           <fieldset disabled={working || uncertain} className="min-w-0 space-y-3">
             <DataTable columns={columns} data={children} keyExtractor={(child) => child.id} />

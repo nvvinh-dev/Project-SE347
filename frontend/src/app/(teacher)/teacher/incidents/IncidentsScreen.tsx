@@ -124,7 +124,7 @@ function HealthWorkspace({ userId }: { userId: string }) {
       >
         {/* Thanh chọn trẻ và loại tác vụ — đồng nhất với pattern p-4 border-b của các màn hình khác */}
         <form
-          className="flex w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-end"
+          className="flex w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:flex-wrap sm:items-end"
           aria-label="Chọn trẻ cần ghi nhận"
           onSubmit={(event) => event.preventDefault()}
         >
