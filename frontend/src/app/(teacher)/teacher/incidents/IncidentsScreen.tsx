@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { ClassBatchButton } from "../_components/ClassBatchSection";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -13,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { getHomeroomChildren } from "@/lib/attendance";
 import { cn } from "@/lib/utils";
+import { ClassBatchButton } from "../_components/ClassBatchSection";
 import IncidentForm from "./IncidentForm";
 import QuickHealthForm from "./QuickHealthForm";
 import RecordDetailModal from "./RecordDetailModal";
@@ -124,7 +124,7 @@ function HealthWorkspace({ userId }: { userId: string }) {
       >
         {/* Thanh chọn trẻ và loại tác vụ — đồng nhất với pattern p-4 border-b của các màn hình khác */}
         <form
-          className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3 border-b border-border px-4 py-3 sm:flex"
+          className="flex w-full min-w-0 flex-col gap-3 border-b border-border px-4 py-3 sm:flex-row sm:items-end"
           aria-label="Chọn trẻ cần ghi nhận"
           onSubmit={(event) => event.preventDefault()}
         >
@@ -176,7 +176,7 @@ function HealthWorkspace({ userId }: { userId: string }) {
           </FormField>
 
           {/* Dropdown chọn loại tác vụ — cùng hàng với select, đồng nhất với pattern Select của hệ thống */}
-          <FormField id="health-mode" label="Loại tác vụ" className="col-span-2 row-start-2 sm:w-44 sm:shrink-0">
+          <FormField id="health-mode" label="Loại tác vụ" className="sm:w-44 sm:shrink-0">
             <Select
               id="health-mode"
               className="min-h-11"
