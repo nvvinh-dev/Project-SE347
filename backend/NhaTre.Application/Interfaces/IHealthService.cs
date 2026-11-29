@@ -42,4 +42,18 @@ public interface IHealthService
     // null khi trẻ không tồn tại hoặc không liên kết với tài khoản phụ huynh này; con chưa có bản ghi
     // nào thì hai danh sách rỗng
     Task<ChildHealthResponse?> GetChildHealthForGuardianAsync(Guid childId, Guid parentUserId);
+
+    // FR-HEALTH-08: danh mục 10 dị nguyên cố định
+    Task<IReadOnlyList<AllergenResponse>> GetAllergensAsync();
+
+    // Dị nguyên của một trẻ theo từng phạm vi; null khi trẻ không tồn tại hoặc ngoài phạm vi (Y tế: chỉ khi
+    // không tồn tại), trẻ chưa có dị nguyên thì danh sách rỗng
+    Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfChildAsync(Guid childId);
+
+    Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfHomeroomChildAsync(Guid childId, Guid teacherUserId);
+
+    Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfChildForGuardianAsync(Guid childId, Guid parentUserId);
+
+    // Trả danh sách dị nguyên sau khi thay; null khi trẻ không tồn tại
+    Task<IReadOnlyList<AllergenResponse>?> UpdateAllergensOfChildAsync(Guid childId, UpdateChildAllergensRequest request);
 }

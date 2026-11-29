@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NhaTre.Application.Interfaces;
+using NhaTre.Domain.Constants;
 using NhaTre.Domain.Entities;
 
 namespace NhaTre.Infrastructure.Persistence.Repositories;
@@ -184,6 +185,97 @@ public class HealthRepository : IHealthRepository
             .OrderByDescending(g => g.MeasuredAt)
             .ThenBy(g => g.Id)
             .ToListAsync();
+    }
+
+    // Danh mục có id cố định, không có API tạo, sửa hay xóa (D39 mục 19)
+    public async Task<IReadOnlyList<Allergen>> GetAllergensAsync()
+    {
+        return await _dbContext.Allergens
+            .AsNoTracking()
+            .OrderBy(a => a.SortOrder)
+            .ToListAsync();
+    }
+
+    // Y tế: trẻ toàn trường (D43 mục 2), nên chỉ trẻ không tồn tại mới ra null
+    public async Task<IReadOnlyList<Allergen>?> FindAllergensOfChildAsync(Guid childId)
+        => await FindAllergensAsync(_dbContext.Children.Where(c => c.Id == childId));
+
+    // Giáo viên: cùng phạm vi lớp phụ trách như FindChildInHomeroomClassAsync (D40 mục 2)
+    public async Task<IReadOnlyList<Allergen>?> FindAllergensOfChildInHomeroomClassAsync(
+        Guid childId, Guid teacherUserId)
+    {
+        var scope = _dbContext.ClassIdsInScope(teacherUserId);
+
+        return await FindAllergensAsync(_dbContext.Children
+            .Where(c => c.Id == childId && scope.Contains(c.ClassId)));
+    }
+
+    // Phụ huynh: cùng phạm vi child_guardians như FindChildOfGuardianAsync, không phụ thuộc lớp (D39 mục 10)
+    public async Task<IReadOnlyList<Allergen>?> FindAllergensOfChildOfGuardianAsync(Guid childId, Guid parentUserId)
+        => await FindAllergensAsync(_dbContext.Children
+            .Where(c => c.Id == childId
+                && c.ChildGuardians.Any(cg => cg.GuardianUserId == parentUserId)));
+
+    public async Task<IReadOnlyList<Allergen>?> ReplaceAllergensOfChildAsync(
+        Guid childId, IReadOnlyCollection<string> allergenCodes)
+    {
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+
+        // Khóa dòng trẻ để hai lần ghi dị nguyên cho cùng một trẻ chạy lần lượt. Không khóa thì hai request
+        // cùng thêm một mã đều thấy mã đó chưa có, request sau vấp khóa chính (child_id, allergen_id) và trả
+        // 500. EF Core không có toán tử FOR UPDATE nên viết SQL; giá trị truyền dạng tham số, không ghép chuỗi
+        var lockedIds = await _dbContext.Database
+            .SqlQuery<Guid>($"SELECT id AS \"Value\" FROM children WHERE id = {childId} FOR UPDATE")
+            .ToListAsync();
+
+        if (lockedIds.Count == 0)
+            return null;
+
+        var newIds = allergenCodes.Select(Allergens.ToId).ToHashSet();
+        var currentIds = await _dbContext.ChildAllergens
+            .Where(ca => ca.ChildId == childId)
+            .Select(ca => ca.AllergenId)
+            .ToListAsync();
+
+        // Chỉ xóa mã bị bỏ và thêm mã mới chọn; mã giữ nguyên thì dòng giữ nguyên. Bảng nối không lưu lịch sử,
+        // dòng bị bỏ thì xóa như class_teachers (D39 mục 19)
+        var removedIds = currentIds.Where(id => !newIds.Contains(id)).ToList();
+        if (removedIds.Count > 0)
+        {
+            await _dbContext.ChildAllergens
+                .Where(ca => ca.ChildId == childId && removedIds.Contains(ca.AllergenId))
+                .ExecuteDeleteAsync();
+        }
+
+        _dbContext.ChildAllergens.AddRange(newIds
+            .Where(id => !currentIds.Contains(id))
+            .Select(id => new ChildAllergen { ChildId = childId, AllergenId = id }));
+        await _dbContext.SaveChangesAsync();
+
+        // Đọc lại trước khi commit để trả đúng danh sách vừa ghi
+        var allergens = await FindAllergensOfChildAsync(childId);
+        await transaction.CommitAsync();
+        return allergens;
+    }
+
+    // Trẻ đã lọc phạm vi kèm dị nguyên của trẻ trong cùng một câu truy vấn, nên không có lúc kiểm phạm vi xong
+    // thì liên kết hay lớp bị gỡ mà vẫn trả dữ liệu. Không có dòng trẻ nào thì null, phân biệt với trẻ trong phạm
+    // vi chưa có dị nguyên (danh sách rỗng). Entity Child không có navigation tới child_allergens nên nối bằng ChildId
+    private async Task<IReadOnlyList<Allergen>?> FindAllergensAsync(IQueryable<Child> children)
+    {
+        var child = await children
+            .AsNoTracking()
+            .Select(c => new
+            {
+                Allergens = _dbContext.ChildAllergens
+                    .Where(ca => ca.ChildId == c.Id)
+                    .OrderBy(ca => ca.Allergen.SortOrder)
+                    .Select(ca => ca.Allergen)
+                    .ToList()
+            })
+            .FirstOrDefaultAsync();
+
+        return child?.Allergens;
     }
 
     public async Task SaveChangesAsync()
