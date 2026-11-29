@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -19,7 +19,7 @@ import { ATTENDANCE_STATUS_LABELS, type AttendanceStatus, type HomeroomChildResp
 import { MOOD_LABELS } from "@/types/health";
 import { checkInBatch } from "../attendance/_lib/batch-attendance";
 import {
-  createQuickHealthBatch, isMood, isUncertainWrite, MOOD_OPTIONS,
+  createQuickHealthBatch, isMood, isUncertainWrite, MOOD_OPTIONS, saveRecentRecord, UncertainWriteError,
   validateNotes, validateTemperature, formatTemperatureCelsius,
 } from "../incidents/_lib/health-incidents";
 import { getHomeroomClasses } from "../media/_lib/activity-photos";
@@ -48,9 +48,10 @@ export function ClassBatchButton({ disabled, ...props }: Props & { disabled?: bo
   const [open, setOpen] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const blockedNotice = useRef<HTMLParagraphElement>(null);
   function close() {
     setOpen(false);
-    requestAnimationFrame(() => trigger.current?.focus());
+    requestAnimationFrame(() => (blocked ? blockedNotice.current : trigger.current)?.focus());
   }
   return (
     <>
@@ -58,6 +59,9 @@ export function ClassBatchButton({ disabled, ...props }: Props & { disabled?: bo
         disabled={disabled || blocked} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         {props.date ? "Điểm danh cả lớp" : "Ghi sức khỏe nhanh cả lớp"}
       </Button>
+      {blocked && <p ref={blockedNotice} tabIndex={-1} role="status" className="text-sm text-warning">
+        Lượt lưu trước chưa rõ kết quả. Hãy kiểm tra bản ghi đã lưu và tải lại trang trước khi ghi tiếp.
+      </p>}
       {open && createPortal(<ClassBatchRoster {...props} onClose={close} onUncertain={() => setBlocked(true)} />, document.body)}
     </>
   );
@@ -86,16 +90,15 @@ function ClassBatchRoster({ userId, date, onClose, onUncertain }: DialogProps) {
   }
   return <ClassBatchForm key={[date, group.id, ...children.map((child) => child.id)].join(":")}
     userId={userId} date={date} className={group.name} classId={group.id} students={children}
-    refreshRoster={roster.refetch} onClose={onClose} onUncertain={onUncertain} />;
+    onClose={onClose} onUncertain={onUncertain} />;
 }
 
 function ClassBatchForm({
-  userId, date, className, classId, students: children, refreshRoster, onClose, onUncertain,
+  userId, date, className, classId, students: children, onClose, onUncertain,
 }: DialogProps & {
   className: string;
   classId: string;
   students: HomeroomChildResponse[];
-  refreshRoster: () => Promise<{ data?: Awaited<ReturnType<typeof getClassRoster>>; isError: boolean; error: ApiError | null }>;
 }) {
   const id = useId();
   const client = useQueryClient();
@@ -117,7 +120,23 @@ function ClassBatchForm({
   const [uncertain, setUncertain] = useState(false);
   const lock = useRef(false);
   const notice = useRef<HTMLDivElement>(null);
-  const focusNotice = () => requestAnimationFrame(() => notice.current?.focus());
+  const focusPending = useRef(false);
+  const focusField = useRef<`rows.${number}.${"status" | "mood" | "temperature" | "notes"}` | null>(null);
+  useEffect(() => {
+    if (working || !focusPending.current) return;
+    focusPending.current = false;
+    const field = focusField.current;
+    focusField.current = null;
+    // ConfirmDialog cũng đặt focus khi isLoading đổi; chờ nó hoàn tất trước.
+    let nextFrame = 0;
+    const frame = requestAnimationFrame(() => {
+      nextFrame = requestAnimationFrame(() => {
+        if (field) form.setFocus(field);
+        else notice.current?.focus();
+      });
+    });
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(nextFrame); };
+  }, [working, error, results, form]);
   const mutation = useApiMutation<Result[], Fields>({
     retry: false,
     mutationFn: async ({ rows }) => {
@@ -137,6 +156,12 @@ function ClassBatchForm({
         if (!isMood(mood)) throw new ApiError("Vui lòng chọn tâm trạng.", null, 400);
         return { childId: child.id, mood, notes: notes.trim(), temperatureCelsius: temperature.trim() ? Number(temperature) : null };
       }));
+      saved.forEach((record) => saveRecentRecord(userId, {
+        id: record.id, childId: record.childId, childFullName: record.childFullName,
+        type: "health", timeUtc: record.recordedAtUtc,
+        summary: record.temperatureCelsius === null ? MOOD_LABELS[record.mood]
+          : `${MOOD_LABELS[record.mood]} · ${formatTemperatureCelsius(record.temperatureCelsius)}`,
+      }));
       return saved.map((record) => ({
         childId: record.childId, name: record.childFullName, outcome: "Đã lưu",
         detail: record.temperatureCelsius === null ? MOOD_LABELS[record.mood]
@@ -153,10 +178,9 @@ function ClassBatchForm({
     form.clearErrors();
     let sent = false;
     try {
-      const latest = await refreshRoster();
-      if (latest.isError) throw latest.error;
-      if (latest.data?.group?.id !== classId || latest.data.children.length !== children.length ||
-        latest.data.children.some((child, index) => child.id !== children[index].id)) {
+      const latest = await getClassRoster();
+      if (latest.group?.id !== classId || latest.children.length !== children.length ||
+        latest.children.some((child, index) => child.id !== children[index].id)) {
         throw new ApiError("Danh sách lớp vừa thay đổi. Vui lòng kiểm tra lại trước khi lưu.", null, 409);
       }
       if (date && getVietnamDate() !== date) {
@@ -170,13 +194,15 @@ function ClassBatchForm({
       }
     } catch (failure) {
       const problem = toApiError(failure);
-      setError(problem);
+      setError(sent && !date && isUncertainWrite(problem) ? new UncertainWriteError(null) : problem);
       if (sent && problem.status === 400) {
         for (const message of problem.errors ?? []) {
           const match = /^items\[(\d+)\]\.(status|mood|temperatureCelsius|notes):\s*(.+)$/.exec(message);
           if (!match || Number(match[1]) >= children.length) continue;
           const field = match[2] === "temperatureCelsius" ? "temperature" : match[2] as "status" | "mood" | "notes";
-          form.setError(`rows.${Number(match[1])}.${field}`, { type: "server", message: match[3] });
+          const path = `rows.${Number(match[1])}.${field}` as const;
+          form.setError(path, { type: "server", message: match[3] });
+          focusField.current ??= path;
         }
       }
       if (sent && date && (problem.status === 409 || isUncertainWrite(problem))) {
@@ -186,11 +212,10 @@ function ClassBatchForm({
         setUncertain(true);
         onUncertain();
       }
-      if (sent && problem.status === 404) await refreshRoster();
     } finally {
       lock.current = false;
+      focusPending.current = true;
       setWorking(false);
-      focusNotice();
     }
   }
 
@@ -214,9 +239,7 @@ function ClassBatchForm({
                 {...form.register(`rows.${index}.status`)} />
             </FormField>
           )) : (
-            <div className="@container min-w-0">
-            <div className="grid min-w-0 gap-2 @[260px]:grid-cols-[minmax(8.5rem,2fr)_minmax(0,3fr)]">
-              <div className="min-w-0 space-y-2">
+            <div className="min-w-0 space-y-2">
               <FormField id={`${fieldId}-mood`} label="Tâm trạng" required error={row?.mood?.message}>
                 <Select id={`${fieldId}-mood`} aria-label={`Tâm trạng của ${child.fullName}`}
                   options={[...MOOD_OPTIONS]} placeholder="Chọn tâm trạng" className="min-h-11" error={row?.mood?.message}
@@ -227,14 +250,11 @@ function ClassBatchForm({
                   type="number" min={30} max={45} step={0.1} error={row?.temperature?.message}
                   {...form.register(`rows.${index}.temperature`, { validate: validateTemperature })} />
               </FormField>
-              </div>
-              <FormField id={`${fieldId}-notes`} label="Ghi chú" required error={row?.notes?.message}
-                className="grid min-w-0 grid-rows-[auto_1fr_auto]">
+              <FormField id={`${fieldId}-notes`} label="Ghi chú" required error={row?.notes?.message}>
                 <Textarea id={`${fieldId}-notes`} aria-label={`Ghi chú cho ${child.fullName}`} rows={2}
-                  className="block h-full min-h-20 resize-none" error={row?.notes?.message}
+                  className="block min-h-20 resize-none" error={row?.notes?.message}
                   {...form.register(`rows.${index}.notes`, { validate: validateNotes })} />
               </FormField>
-            </div>
             </div>
           )}
         </div>
@@ -244,11 +264,12 @@ function ClassBatchForm({
 
   const loading = Boolean(date && today.isPending);
   const unavailable = Boolean(date && (today.isError || needsRefresh));
-  const done = results.length > 0 || uncertain;
+  const allDone = Boolean(date && today.isSuccess && children.every((child) => records.has(child.id)));
+  const done = results.length > 0 || uncertain || allDone;
   const content = (
     <div className="max-h-[calc(100dvh-15rem)] min-h-20 min-w-0 space-y-3 overflow-y-auto">
       <h2 className="break-words text-base font-semibold text-foreground">{className} · {children.length} trẻ</h2>
-      {!results.length && date && !loading && !unavailable && <p>Trẻ chưa điểm danh được chọn sẵn Có mặt. Hãy đổi trạng thái của trẻ vắng trước khi xác nhận.</p>}
+      {!done && date && !loading && !unavailable && <p>Trẻ chưa điểm danh được chọn sẵn Có mặt. Hãy đổi trạng thái của trẻ vắng trước khi xác nhận.</p>}
       <div ref={notice} tabIndex={-1} className="space-y-2">
         {error && <div role="alert" className="space-y-1 rounded-lg bg-danger-bg p-3 text-sm text-danger">
           <p>{error.message}</p>
@@ -271,7 +292,7 @@ function ClassBatchForm({
           key: "name", header: "Kết quả từng trẻ", className: "whitespace-normal",
           render: (row) => <div className="break-words"><p className="font-semibold">{row.name}</p><p>{row.outcome} · {row.detail}</p></div>,
         }]} />
-      ) : !unavailable && (
+      ) : allDone ? <StatusMessage status="empty" message="Cả lớp đã điểm danh hôm nay." /> : !unavailable && (
         <form noValidate onSubmit={(event) => event.preventDefault()}>
           <fieldset disabled={working || uncertain} className="min-w-0 space-y-3">
             <DataTable columns={columns} data={children} keyExtractor={(child) => child.id} />
