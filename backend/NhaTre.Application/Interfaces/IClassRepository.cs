@@ -36,11 +36,21 @@ public interface IClassRepository
     Task<IReadOnlyList<ClassPlacementResponse>> GetPlacementsAsync();
     Task<ClassPlacementResponse?> FindPlacementAsync(Guid childId);
 
+    // Trẻ không tồn tại thì không có mặt trong kết quả; thứ tự không theo childIds
+    Task<IReadOnlyList<ClassPlacementResponse>> FindPlacementsAsync(IReadOnlyCollection<Guid> childIds);
+
     // Khóa dòng lớp đích rồi mới xếp: ClassArchived khi lớp vừa bị lưu trữ, ClassChanged khi khối của lớp
     // không còn là expectedGradeLevelId, ClassFull khi lớp đã đủ sĩ số tối đa (không tính chính trẻ này),
     // ChildChanged khi ngày sinh của trẻ không còn là expectedDateOfBirth
     Task<ClassOutcome> AssignClassAsync(
         Guid childId, Guid classId, short expectedGradeLevelId, DateOnly expectedDateOfBirth);
+
+    // Xếp cả lô trong một transaction, tất cả hoặc không. Khóa dòng lớp đích như AssignClassAsync, rồi khóa
+    // dòng các trẻ: ClassArchived, ClassChanged như trên; ClassFull khi số trẻ đang ở lớp (không tính trẻ trong
+    // lô) cộng số trẻ của lô vượt sĩ số tối đa; ChildChanged khi ngày sinh của một trẻ không còn là giá trị
+    // trong expectedDatesOfBirth (khóa là id trẻ)
+    Task<ClassOutcome> AssignClassBatchAsync(
+        Guid classId, short expectedGradeLevelId, IReadOnlyDictionary<Guid, DateOnly> expectedDatesOfBirth);
 
     // false khi trẻ đã không còn lớp lúc UPDATE chạy
     Task<bool> RemoveFromClassAsync(Guid childId);

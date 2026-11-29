@@ -34,4 +34,12 @@ public enum ClassOutcome
 
 public record ClassPlacementResult(ClassOutcome Outcome, ClassPlacementResponse? Placement = null);
 
+// Xếp nhiều trẻ (D39 mục 21). Thành công thì Placements là các trẻ vừa xếp, theo thứ tự trong request.
+// AgeMismatch, AlreadyInClass thì InvalidChildNames là họ tên những trẻ vi phạm, để message chỉ ra phải bỏ
+// trẻ nào khỏi lô
+public record BatchClassPlacementResult(
+    ClassOutcome Outcome,
+    IReadOnlyList<ClassPlacementResponse>? Placements = null,
+    IReadOnlyList<string>? InvalidChildNames = null);
+
 public record ClassResult(ClassOutcome Outcome, ClassResponse? Class = null);

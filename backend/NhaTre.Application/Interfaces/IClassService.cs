@@ -11,6 +11,7 @@ public interface IClassService
     Task<ClassResult> ArchiveClassAsync(Guid classId);
     Task<IReadOnlyList<ClassPlacementResponse>> GetPlacementsAsync();
     Task<ClassPlacementResult> AssignClassAsync(Guid childId, AssignClassRequest request);
+    Task<BatchClassPlacementResult> AssignClassBatchAsync(BatchAssignClassRequest request);
     Task<ClassResult> AssignHomeroomTeacherAsync(Guid classId, AssignHomeroomTeacherRequest request);
     Task<ClassResult> AssignAssistantTeachersAsync(Guid classId, AssignAssistantTeachersRequest request);
 }
