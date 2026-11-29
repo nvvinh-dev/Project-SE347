@@ -59,6 +59,22 @@ public interface IHealthRepository
     Task<IReadOnlyList<GrowthMeasurement>> GetGrowthMeasurementsOfChildForGuardianAsync(
         Guid childId, Guid parentUserId);
 
+    // FR-HEALTH-08: danh mục 10 dị nguyên cố định, theo sort_order (D39 mục 19)
+    Task<IReadOnlyList<Allergen>> GetAllergensAsync();
+
+    // Dị nguyên của một trẻ theo sort_order, mỗi hàm một phạm vi như lưu ý sức khỏe (D39 mục 14): Y tế trẻ
+    // toàn trường, Giáo viên trẻ lớp mình phụ trách, Phụ huynh con mình. Phạm vi và dị nguyên đọc trong cùng
+    // một câu truy vấn. null khi trẻ không tồn tại hoặc ngoài phạm vi; trẻ chưa có dị nguyên thì rỗng
+    Task<IReadOnlyList<Allergen>?> FindAllergensOfChildAsync(Guid childId);
+
+    Task<IReadOnlyList<Allergen>?> FindAllergensOfChildInHomeroomClassAsync(Guid childId, Guid teacherUserId);
+
+    Task<IReadOnlyList<Allergen>?> FindAllergensOfChildOfGuardianAsync(Guid childId, Guid parentUserId);
+
+    // Thay toàn bộ dị nguyên của trẻ bằng các mã đã qua validator (thuộc danh mục, không lặp) trong một
+    // transaction, rồi trả danh sách mới theo sort_order. null khi trẻ không tồn tại, khi đó không ghi gì
+    Task<IReadOnlyList<Allergen>?> ReplaceAllergensOfChildAsync(Guid childId, IReadOnlyCollection<string> allergenCodes);
+
     Task SaveChangesAsync();
 
     // Hồ sơ teachers của tài khoản này, để ghi người ghi nhận là chính giáo viên đã thao tác (D44 mục 2).

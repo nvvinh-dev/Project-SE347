@@ -241,6 +241,35 @@ public class HealthService : IHealthService
             growthMeasurements.Select(ToChildGrowthMeasurement).ToList());
     }
 
+    // FR-HEALTH-08. Danh mục cố định cho màn hình chọn dị nguyên của Y tế và thực đơn của Kế toán (D39 mục 19)
+    public async Task<IReadOnlyList<AllergenResponse>> GetAllergensAsync()
+    {
+        var allergens = await _healthRepository.GetAllergensAsync();
+        return allergens.Select(ToAllergen).ToList();
+    }
+
+    // Y tế xem dị nguyên của trẻ toàn trường (D43 mục 2), nên chỉ trẻ không tồn tại mới là 404
+    public async Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfChildAsync(Guid childId)
+        => ToAllergens(await _healthRepository.FindAllergensOfChildAsync(childId));
+
+    // Trẻ không tồn tại, chưa xếp lớp hay thuộc lớp khác đều ngoài phạm vi → 404 (BR-HEALTH-09)
+    public async Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfHomeroomChildAsync(
+        Guid childId, Guid teacherUserId)
+        => ToAllergens(await _healthRepository.FindAllergensOfChildInHomeroomClassAsync(childId, teacherUserId));
+
+    // Trẻ không tồn tại và trẻ không liên kết cùng trả null, không lộ trẻ đó có tồn tại hay không
+    // (UC-HEALTH-07 E2). Phụ huynh chỉ xem để kiểm lại, sai thì báo Y tế (BR-HEALTH-09)
+    public async Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfChildForGuardianAsync(
+        Guid childId, Guid parentUserId)
+        => ToAllergens(await _healthRepository.FindAllergensOfChildOfGuardianAsync(childId, parentUserId));
+
+    // FR-HEALTH-08. Chỉ Y tế ghi, cho trẻ toàn trường (BR-HEALTH-09). Validator đã chặn danh sách null, mã ngoài
+    // danh mục và mã lặp, nên sai thì danh sách cũ giữ nguyên (AC-HEALTH-20). Từ request kế tiếp cảnh báo dị ứng
+    // dùng danh sách mới (UC-HEALTH-07). Không sinh thông báo (D39 mục 6), không ghi security_events (D50)
+    public async Task<IReadOnlyList<AllergenResponse>?> UpdateAllergensOfChildAsync(
+        Guid childId, UpdateChildAllergensRequest request)
+        => ToAllergens(await _healthRepository.ReplaceAllergensOfChildAsync(childId, request.AllergenCodes!));
+
     private static string QuickHealthStatusMessage(string childFullName, QuickHealthStatus quickHealthStatus)
     {
         var temperature = quickHealthStatus.TemperatureCelsius is null
@@ -300,4 +329,9 @@ public class HealthService : IHealthService
     private static ChildGrowthMeasurementResponse ToChildGrowthMeasurement(GrowthMeasurement growthMeasurement)
         => new(growthMeasurement.Id, growthMeasurement.MeasuredAt, growthMeasurement.HeightCm,
             growthMeasurement.WeightKg);
+
+    private static AllergenResponse ToAllergen(Allergen allergen) => new(allergen.Code, allergen.Name);
+
+    private static IReadOnlyList<AllergenResponse>? ToAllergens(IReadOnlyList<Allergen>? allergens)
+        => allergens?.Select(ToAllergen).ToList();
 }
