@@ -21,6 +21,23 @@ interface SaveClassModalProps {
 interface SaveClassFormValues {
   gradeLevelId: string;
   name: string;
+  minCapacity: string;
+  maxCapacity: string;
+}
+
+function parseCapacityInput(raw: string): { value: number | null; invalid: boolean } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { value: null, invalid: false };
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return { value: null, invalid: true };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    return { value: null, invalid: true };
+  }
+  return { value: parsed, invalid: false };
 }
 
 export function SaveClassModal({
@@ -52,12 +69,18 @@ export function SaveClassModal({
   const {
     control,
     register,
+    getValues,
+    trigger,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitted },
   } = useForm<SaveClassFormValues>({
     defaultValues: {
       gradeLevelId: initialGradeLevelId,
       name: isEdit ? classInfo.name : "",
+      minCapacity:
+        isEdit && classInfo.minCapacity !== null ? String(classInfo.minCapacity) : "",
+      maxCapacity:
+        isEdit && classInfo.maxCapacity !== null ? String(classInfo.maxCapacity) : "",
     },
   });
 
@@ -108,6 +131,59 @@ export function SaveClassModal({
     },
   });
 
+  const minCapacityField = register("minCapacity", {
+    validate: {
+      positiveInteger: (value) =>
+        !parseCapacityInput(value).invalid ||
+        "Sĩ số tối thiểu phải là số nguyên từ 1 trở lên.",
+      notGreaterThanMax: (value) => {
+        const minParsed = parseCapacityInput(value);
+        const maxParsed = parseCapacityInput(getValues("maxCapacity"));
+        if (minParsed.invalid || maxParsed.invalid) return true;
+        if (
+          minParsed.value !== null &&
+          maxParsed.value !== null &&
+          minParsed.value > maxParsed.value
+        ) {
+          return "Sĩ số tối thiểu không được lớn hơn sĩ số tối đa.";
+        }
+        return true;
+      },
+    },
+  });
+
+  const maxCapacityField = register("maxCapacity", {
+    validate: {
+      positiveInteger: (value) =>
+        !parseCapacityInput(value).invalid ||
+        "Sĩ số tối đa phải là số nguyên từ 1 trở lên.",
+      notLessThanMin: (value) => {
+        const minParsed = parseCapacityInput(getValues("minCapacity"));
+        const maxParsed = parseCapacityInput(value);
+        if (minParsed.invalid || maxParsed.invalid) return true;
+        if (
+          minParsed.value !== null &&
+          maxParsed.value !== null &&
+          maxParsed.value < minParsed.value
+        ) {
+          return "Sĩ số tối đa không được nhỏ hơn sĩ số tối thiểu.";
+        }
+        return true;
+      },
+    },
+  });
+
+  const handleCapacityChange = (
+    fieldOnChange: (event: React.ChangeEvent<HTMLInputElement>) => void,
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    fieldOnChange(event);
+    setServerError(null);
+    if (isSubmitted || errors.minCapacity || errors.maxCapacity) {
+      void trigger(["minCapacity", "maxCapacity"]);
+    }
+  };
+
   const onSubmit = async (values: SaveClassFormValues) => {
     setServerError(null);
 
@@ -118,8 +194,8 @@ export function SaveClassModal({
     const payload: SaveClassRequest = {
       gradeLevelId: resolvedGradeLevelId,
       name: values.name.trim(),
-      minCapacity: isEdit && classInfo ? classInfo.minCapacity : null,
-      maxCapacity: isEdit && classInfo ? classInfo.maxCapacity : null,
+      minCapacity: parseCapacityInput(values.minCapacity).value,
+      maxCapacity: parseCapacityInput(values.maxCapacity).value,
     };
 
     try {
@@ -170,7 +246,7 @@ export function SaveClassModal({
             <p className="text-xs text-muted mt-0.5">
               {isEdit
                 ? `Lớp hiện tại: ${classInfo.name} · Khối ${classInfo.gradeLevel.name}`
-                : "Chọn 1 trong 3 khối cố định và đặt tên lớp học."}
+                : "Chọn 1 trong 3 khối cố định, đặt tên và cấu hình sĩ số lớp."}
             </p>
           </div>
           <button
@@ -281,6 +357,83 @@ export function SaveClassModal({
                 Tên lớp phải là duy nhất trên toàn trường (kể cả lớp đã lưu trữ).
               </p>
             )}
+          </div>
+
+          {/* Trường 3 & 4: Sĩ số tối thiểu & Sĩ số tối đa (bỏ trống = không giới hạn) */}
+          <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="save-class-min-capacity"
+                  className="text-xs font-bold text-foreground block"
+                >
+                  Sĩ số tối thiểu
+                </label>
+                <input
+                  id="save-class-min-capacity"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Không giới hạn"
+                  disabled={isPending}
+                  aria-invalid={Boolean(errors.minCapacity)}
+                  aria-describedby={
+                    errors.minCapacity
+                      ? "save-class-min-capacity-error"
+                      : "save-class-capacity-hint"
+                  }
+                  {...minCapacityField}
+                  onChange={(e) => handleCapacityChange(minCapacityField.onChange, e)}
+                  className="w-full h-10 px-3.5 rounded-2xl border border-border bg-card text-xs font-medium text-foreground placeholder:text-muted focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:opacity-65 transition-all"
+                />
+                {errors.minCapacity?.message && (
+                  <p
+                    id="save-class-min-capacity-error"
+                    className="text-[11px] font-medium text-danger"
+                  >
+                    {errors.minCapacity.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="save-class-max-capacity"
+                  className="text-xs font-bold text-foreground block"
+                >
+                  Sĩ số tối đa
+                </label>
+                <input
+                  id="save-class-max-capacity"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Không giới hạn"
+                  disabled={isPending}
+                  aria-invalid={Boolean(errors.maxCapacity)}
+                  aria-describedby={
+                    errors.maxCapacity
+                      ? "save-class-max-capacity-error"
+                      : "save-class-capacity-hint"
+                  }
+                  {...maxCapacityField}
+                  onChange={(e) => handleCapacityChange(maxCapacityField.onChange, e)}
+                  className="w-full h-10 px-3.5 rounded-2xl border border-border bg-card text-xs font-medium text-foreground placeholder:text-muted focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:opacity-65 transition-all"
+                />
+                {errors.maxCapacity?.message && (
+                  <p
+                    id="save-class-max-capacity-error"
+                    className="text-[11px] font-medium text-danger"
+                  >
+                    {errors.maxCapacity.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <p id="save-class-capacity-hint" className="text-[11px] text-muted leading-relaxed">
+              {hasChildren && classInfo
+                ? `Lớp hiện đang có ${classInfo.childCount} trẻ. Để trống nếu không giới hạn; sĩ số tối đa không được nhỏ hơn số trẻ hiện có.`
+                : "Để trống nếu không giới hạn sĩ số. Sĩ số tối thiểu chỉ dùng để cảnh báo, không chặn xếp trẻ."}
+            </p>
           </div>
 
           {/* Thông báo lỗi từ server (400 / 404 / 409) */}
