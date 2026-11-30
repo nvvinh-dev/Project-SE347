@@ -65,7 +65,7 @@ function ServerError({ error, note }: { error: ApiError; note?: string }) {
   return (
     <div className="space-y-1 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger [overflow-wrap:anywhere]">
       {lines.length > 1
-        ? <ul className="list-disc space-y-1 pl-4">{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+        ? <ul className="list-disc space-y-1 pl-4">{lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
         : <p>{lines[0]}</p>}
       {note && <p className="text-xs text-foreground">{note}</p>}
     </div>
@@ -392,7 +392,8 @@ export function BulkInvoiceModal({ fee, onClose }: BulkInvoiceModalProps) {
                 />
               </FormField>
               <p className="mt-1 text-xs text-muted">
-                Trẻ đã có hóa đơn ghi đúng mô tả này (phân biệt chữ hoa, chữ thường) sẽ được bỏ qua.
+                Trẻ đã có hóa đơn cùng mô tả sẽ được bỏ qua. So sánh phân biệt chữ hoa, chữ thường;
+                khoảng trắng ở đầu và cuối được bỏ qua.
               </p>
             </div>
           </form>
