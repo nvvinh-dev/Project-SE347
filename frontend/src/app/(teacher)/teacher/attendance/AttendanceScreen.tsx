@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from "r
 import { createPortal } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/ui/DataTable";
@@ -11,7 +12,6 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
-import Link from "next/link";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { useAuth } from "@/context/AuthContext";
 import { useApiMutation, useApiQuery } from "@/hooks/useApiQuery";
@@ -24,6 +24,7 @@ import {
   type HomeroomChildResponse,
   type StudentAttendanceItem,
 } from "@/types/attendance";
+import { ClassBatchButton } from "../_components/ClassBatchSection";
 
 type Filter = "All" | "Unchecked" | AttendanceStatus;
 type Filters = { search: string; status: Filter };
@@ -614,10 +615,10 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
     <div ref={screenRef} className="w-full min-w-0 space-y-5">
       <PageHeader
         title="Điểm danh vào lớp"
-        description="Ghi nhận trạng thái đến lớp hàng ngày của học sinh lớp chủ nhiệm"
+        description="Ghi nhận trạng thái đến lớp hôm nay của trẻ thuộc lớp bạn phụ trách"
       >
         <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-border bg-brand-subtle px-3 text-xs font-medium text-brand-text">
-          Lớp chủ nhiệm:
+          Lớp phụ trách:
           <span className="font-bold tabular-nums">
             {roster !== undefined ? roster.length : "—"}
           </span>
@@ -712,28 +713,32 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
                 />
               </FormField>
 
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-11 w-11 shrink-0 p-0 text-xs font-medium sm:w-auto sm:px-3"
-                aria-label={isRefreshing ? "Đang tải điểm danh" : "Tải lại"}
-                title={isRefreshing ? "Đang tải điểm danh" : "Tải lại"}
-                disabled={isRefreshing || mutation.isPending}
-                onClick={() => {
-                  void recheck();
-                }}
-              >
-                <svg
-                  aria-hidden="true"
-                  className={`h-4 w-4 shrink-0 ${isRefreshing ? "animate-spin" : ""}`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-11 w-11 shrink-0 p-0 text-xs font-medium sm:w-auto sm:px-3"
+                  aria-label={isRefreshing ? "Đang tải điểm danh" : "Tải lại"}
+                  title={isRefreshing ? "Đang tải điểm danh" : "Tải lại"}
+                  disabled={isRefreshing || mutation.isPending}
+                  onClick={() => {
+                    void recheck();
+                  }}
                 >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.55-1.3L20 8M4 16l2.35 2.3A7 7 0 0 0 17.9 17" />
-                </svg>
-                <span className="hidden sm:inline">{isRefreshing ? "Đang tải..." : "Tải lại"}</span>
-              </Button>
+                  <svg
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 ${isRefreshing ? "animate-spin" : ""}`}
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.55-1.3L20 8M4 16l2.35 2.3A7 7 0 0 0 17.9 17" />
+                  </svg>
+                  <span className="hidden sm:inline">{isRefreshing ? "Đang tải..." : "Tải lại"}</span>
+                </Button>
+                {user && <ClassBatchButton key={user.userId} userId={user.userId} date={date}
+                  disabled={mutation.isPending || Boolean(pending)} />}
+              </div>
             </div>
           </form>
 
