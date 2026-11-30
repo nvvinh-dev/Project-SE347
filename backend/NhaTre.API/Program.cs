@@ -45,6 +45,8 @@ using NhaTre.Application.Validators.Complaints;
 using NhaTre.Application.DTOs.Complaints;
 using NhaTre.Application.Validators.AbsenceFollowUps;
 using NhaTre.Application.DTOs.AbsenceFollowUps;
+using NhaTre.Application.Validators.AllergyWarnings;
+using NhaTre.Application.DTOs.AllergyWarnings;
 using NhaTre.Application.Common;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -264,6 +266,9 @@ builder.Services.AddScoped<IValidator<HandleComplaintRequest>, HandleComplaintRe
 builder.Services.AddScoped<IAbsenceFollowUpRepository, AbsenceFollowUpRepository>();
 builder.Services.AddScoped<IAbsenceFollowUpService, AbsenceFollowUpService>();
 builder.Services.AddScoped<IValidator<CreateAbsenceFollowUpRequest>, CreateAbsenceFollowUpRequestValidator>();
+builder.Services.AddScoped<IAllergyWarningRepository, AllergyWarningRepository>();
+builder.Services.AddScoped<IAllergyWarningService, AllergyWarningService>();
+builder.Services.AddScoped<IValidator<CreateAllergyAcknowledgementRequest>, CreateAllergyAcknowledgementRequestValidator>();
 builder.Services.AddHttpClient<IFileStorageService, SupabaseFileStorageService>(); // D22, D53: Supabase:Url và Supabase:ServiceKey đọc lúc gọi, không chặn khởi động
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
