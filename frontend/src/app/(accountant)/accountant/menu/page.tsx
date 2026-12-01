@@ -10,7 +10,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { useCreateWeeklyMenu, useUpdateWeeklyMenu, useWeeklyMenu } from "@/hooks/useWeeklyMenu";
-import { currentMenuWeek, formatMenuDate, getWeekStart, shiftMenuDate } from "@/lib/menu";
+import { currentMenuWeek, formatMenuDate, getWeekStart, MENU_LAST_DAY_OFFSET, shiftMenuDate } from "@/lib/menu";
 import type { MenuEntry } from "@/types/menu";
 
 function WeekEditor({ week, onDirtyChange, onBusyChange }: {
@@ -116,8 +116,8 @@ export default function AccountantMenuPage() {
           </div>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-4">
-          <span className="text-sm font-semibold text-brand-text">{formatMenuDate(week)} – {formatMenuDate(shiftMenuDate(week, 6))}</span>
-          <span className="text-xs text-muted">Thứ Hai – Chủ nhật</span>
+          <span className="text-sm font-semibold text-brand-text">{formatMenuDate(week)} – {formatMenuDate(shiftMenuDate(week, MENU_LAST_DAY_OFFSET))}</span>
+          <span className="text-xs text-muted">Thứ Hai – Thứ Sáu</span>
         </div>
       </section>
       <WeekEditor key={week} week={week} onDirtyChange={setDirty} onBusyChange={setBusy} />

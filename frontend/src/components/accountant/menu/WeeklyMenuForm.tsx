@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { useAllergens } from "@/hooks/useWeeklyMenu";
 import { toApiError } from "@/lib/axios";
 import {
-  formatMenuDate, MENU_DAYS, MENU_MEALS, parseMenuMeals, serializeMenuMeals, shiftMenuDate,
+  formatMenuDate, MENU_DAYS, MENU_LAST_DAY_OFFSET, MENU_MEALS, parseMenuMeals, serializeMenuMeals, shiftMenuDate,
   type MenuMealValues,
 } from "@/lib/menu";
 import { cn } from "@/lib/utils";
@@ -101,7 +101,7 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
     try {
       const saved = await onSave(entries);
       reset(valuesFor(saved));
-      setSuccess(`Đã lưu thực đơn tuần ${formatMenuDate(week)} – ${formatMenuDate(shiftMenuDate(week, 6))}.`);
+      setSuccess(`Đã lưu thực đơn tuần ${formatMenuDate(week)} – ${formatMenuDate(shiftMenuDate(week, MENU_LAST_DAY_OFFSET))}.`);
       requestAnimationFrame(() => headingRef.current?.focus());
     } catch (error) {
       const apiError = toApiError(error);
@@ -132,7 +132,7 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
             <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold outline-none">{menu ? "Chỉnh sửa thực đơn" : "Tạo thực đơn tuần"}</h2>
             <p className="mt-1 text-sm text-muted">Chọn ngày để xem hoặc nhập thực đơn.</p>
           </div>
-          <span className="rounded-full border border-brand-border bg-brand-subtle px-3 py-1 text-sm font-medium text-brand-text">{selectedCount}/7 ngày</span>
+          <span className="rounded-full border border-brand-border bg-brand-subtle px-3 py-1 text-sm font-medium text-brand-text">{selectedCount}/{MENU_DAYS.length} ngày</span>
         </div>
         {!menu && <p className="rounded-xl border border-brand-border bg-brand-subtle px-4 py-3 text-sm text-brand-text">Tuần này chưa có thực đơn. Bạn có thể lập thực đơn bên dưới.</p>}
         {remoteChanged && <p role="status" className="rounded-xl border border-warning-border bg-warning-bg px-4 py-3 text-sm">Thực đơn trên hệ thống vừa thay đổi. Bản nháp của bạn được giữ lại; chọn “Bỏ thay đổi” để xem bản mới trước khi lưu.</p>}
@@ -145,7 +145,7 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
             <div className="mb-3 flex items-center justify-between px-1 text-xs text-muted">
               <span className="font-medium">Ngày trong tuần</span><span>Có thực đơn</span>
             </div>
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 lg:grid-cols-1">
+            <div className="grid grid-cols-5 gap-2 lg:grid-cols-1">
               {MENU_DAYS.map((day, index) => {
                 const enabled = days[index]?.enabled;
                 const invalid = !!errors.days?.[index]?.breakfast;
@@ -162,7 +162,7 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
                       onClick={() => setActiveDay(index)}
                       className="flex w-full min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-2 pt-2.5 pb-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50 lg:flex-row lg:justify-between lg:px-3 lg:py-3.5">
                       <span className={cn("font-semibold", active ? "text-brand-text" : "text-foreground")}>
-                        <span className="lg:hidden">{day.value === 7 ? "CN" : `T${day.value + 1}`}</span>
+                        <span className="lg:hidden">{`T${day.value + 1}`}</span>
                         <span className="hidden lg:inline">{day.label}</span>
                       </span>
                       <span className={cn("text-xs tabular-nums", invalid ? "text-danger" : "text-muted")}>
@@ -233,8 +233,12 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
                         Tổng ba bữa: {description.length}/1000 ký tự
                       </p>
                       <AllergenPicker query={allergens} dayLabel={day.label.toLocaleLowerCase("vi")}
-                        selectedCount={days[index].allergenCodes.length} disabled={isBusy}
-                        registration={register(`days.${index}.allergenCodes`)} />
+                        selectedCodes={days[index].allergenCodes} disabled={isBusy}
+                        registration={register(`days.${index}.allergenCodes`)}
+                        onSelect={(code) => {
+                          setValue(`days.${index}.allergenCodes`, [...days[index].allergenCodes, code], { shouldDirty: true });
+                          setSuccess("");
+                        }} />
                     </div>
                   ) : (
                     <div className="flex min-h-60 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/30 px-4 py-8 text-center lg:min-h-72">
