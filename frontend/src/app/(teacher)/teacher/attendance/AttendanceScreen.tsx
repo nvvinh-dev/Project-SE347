@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from "r
 import { createPortal } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
+import { LinkButton } from "@/components/ui/LinkButton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/ui/DataTable";
@@ -629,12 +629,9 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
         <span className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground">
           {dateLabel}
         </span>
-        <Link
-          href="/teacher/attendance-history"
-          className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-brand"
-        >
+        <LinkButton href="/teacher/attendance-history">
           Lịch sử điểm danh
-        </Link>
+        </LinkButton>
       </PageHeader>
 
       <section aria-label="Tình hình điểm danh hôm nay" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
