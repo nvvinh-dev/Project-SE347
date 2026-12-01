@@ -17,6 +17,7 @@ import {
   INVOICE_DESCRIPTION_MAX,
   parseAmountInput,
   validateAmountInput,
+  validateInvoiceDescription,
 } from "@/lib/tuition";
 import type { InvoiceResponse, TuitionFeeResponse } from "@/types/tuition";
 import { TuitionModal } from "./TuitionModal";
@@ -180,14 +181,7 @@ export function InvoiceFormModal({ invoice, fee, onClose, onSuccess }: InvoiceFo
               currentLength={description.length}
               error={errors.description?.message}
               aria-invalid={!!errors.description}
-              {...register("description", {
-                validate: (value) => {
-                  const trimmed = value.trim();
-                  if (!trimmed) return "Mô tả hóa đơn không được để trống.";
-                  return trimmed.length <= INVOICE_DESCRIPTION_MAX
-                    || `Mô tả hóa đơn không được dài quá ${INVOICE_DESCRIPTION_MAX} ký tự.`;
-                },
-              })}
+              {...register("description", { validate: validateInvoiceDescription })}
             />
           </FormField>
 

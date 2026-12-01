@@ -33,6 +33,33 @@ export interface InvoiceRequest {
   description: string;
 }
 
+// FR-TUITION-10: body chung cho xem trước và lập. id là chuỗi (Guid lớp hoặc "2" cho khối), toàn trường không gửi.
+export type BulkInvoiceScopeType = "class" | "gradeLevel" | "school";
+
+export interface BulkInvoiceRequest {
+  tuitionFeeId: string;
+  amount: number;
+  description: string;
+  scope: { type: BulkInvoiceScopeType; id?: string };
+}
+
+// D45: trẻ bị bỏ qua chỉ có id, họ tên và lý do.
+export interface BulkInvoiceSkippedChild {
+  childId: string;
+  childFullName: string;
+  reason: "DuplicateDescription";
+}
+
+export interface BulkInvoicePreviewResponse {
+  creatableCount: number;
+  skipped: BulkInvoiceSkippedChild[];
+}
+
+export interface BulkInvoiceResponse {
+  createdCount: number;
+  skipped: BulkInvoiceSkippedChild[];
+}
+
 // Số tiền, thời điểm và người ghi nhận do server đặt (BR-TUITION-11).
 export interface RecordPaymentRequest {
   paymentMethod: PaymentMethod;
