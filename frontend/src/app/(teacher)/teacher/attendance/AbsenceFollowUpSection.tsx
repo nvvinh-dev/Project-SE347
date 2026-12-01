@@ -88,13 +88,6 @@ export default function AbsenceFollowUpSection({ userId, date }: { userId: strin
       if (!current) {
         throw new ApiError("Trẻ không còn trong danh sách vắng không phép hôm nay. Vui lòng kiểm tra lại.", null, 404);
       }
-      if (!current.pickupPersons.length) {
-        throw new ApiError("Chưa có thông tin người đón đã đăng ký. Cần bổ sung thông tin người đón trước khi ghi kết quả liên hệ.", null, 409);
-      }
-      const lastContact = [...current.followUps].sort((a, b) => Date.parse(a.recordedAtUtc) - Date.parse(b.recordedAtUtc)).at(-1);
-      if (lastContact?.outcome === "Reached") {
-        throw new ApiError("Trẻ đã được liên lạc thành công. Hãy xem lại các lần liên hệ đã ghi.", null, 409);
-      }
       sent = true;
       const record = await mutation.mutateAsync({
         attendanceId: selection.child.attendanceId,
@@ -147,7 +140,7 @@ export default function AbsenceFollowUpSection({ userId, date }: { userId: strin
           : !query.data?.length ? <StatusMessage status="empty" title="Không có trẻ vắng không phép hôm nay" message="Trẻ được điểm danh vắng không phép trong lớp bạn phụ trách sẽ xuất hiện tại đây." />
             : <div className="grid min-w-0 items-start gap-3 xl:grid-cols-2">
               {query.data.map((child) => <AbsenceContactCard key={child.attendanceId} child={child}
-                disabled={working || query.isFetching || blocked.includes(child.attendanceId)}
+                disabled={working || blocked.includes(child.attendanceId)}
                 onRecord={(outcome) => {
                   trigger.current = document.activeElement as HTMLElement;
                   form.reset();

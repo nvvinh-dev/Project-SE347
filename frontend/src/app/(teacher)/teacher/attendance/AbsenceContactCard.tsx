@@ -15,11 +15,11 @@ export default function AbsenceContactCard({ child, disabled, onRecord }: {
           <h3 className="wrap-anywhere text-sm font-semibold text-foreground">{child.childFullName}</h3>
           <p className="wrap-anywhere text-xs text-muted">{child.className} · Vắng không phép</p>
         </div>
-        <span className={`rounded-lg border px-2 py-1 text-xs font-medium ${!child.pickupPersons.length || !latest
+        <span className={`rounded-lg border px-2 py-1 text-xs font-medium ${!latest
           ? "border-warning-border bg-warning-bg text-warning"
           : latest.outcome === "Reached" ? "border-success-border bg-success-bg text-success"
             : "border-danger-border bg-danger-bg text-danger"}`}>
-          {!child.pickupPersons.length ? "Thiếu thông tin người đón" : latest ? outcomeLabels[latest.outcome] : "Chưa liên hệ"}
+          {latest ? outcomeLabels[latest.outcome] : "Chưa liên hệ"}
         </span>
       </div>
       {child.pickupPersons.length ? (
@@ -38,11 +38,11 @@ export default function AbsenceContactCard({ child, disabled, onRecord }: {
             </li>
           ))}
         </ul>
-      ) : <p className="text-xs text-muted">Chưa có thông tin người đón đã đăng ký. Cần bổ sung thông tin người đón trước khi ghi kết quả liên hệ.</p>}
-      {child.pickupPersons.length > 0 && latest?.outcome !== "Reached" && <div className="grid grid-cols-2 gap-2">
+      ) : <p className="text-xs text-muted">Chưa có thông tin người đón đã đăng ký. Vui lòng bổ sung thông tin người đón. Bạn vẫn có thể ghi kết quả liên hệ.</p>}
+      <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" className="min-h-11 max-w-full justify-self-start px-3 text-xs sm:text-sm" disabled={disabled} onClick={() => onRecord("Reached")}>Liên lạc được</Button>
         <Button variant="secondary" className="min-h-11 max-w-full justify-self-end px-3 text-xs sm:text-sm" disabled={disabled} onClick={() => onRecord("Unreachable")}>Không liên lạc được</Button>
-      </div>}
+      </div>
       <details className="text-xs text-muted">
         <summary className="min-h-6 cursor-pointer py-0.5 font-medium text-foreground focus-visible:outline-2 focus-visible:outline-brand">
           Các lần liên hệ ({history.length})
