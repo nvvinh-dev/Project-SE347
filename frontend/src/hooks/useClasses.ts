@@ -32,9 +32,10 @@ export function useGradeLevels() {
 /**
  * Lấy danh sách lớp học đang hoạt động theo thứ tự khối và tên (GET /api/classes)
  */
-export function useClasses() {
+export function useClasses(enabled = true) {
   return useApiQuery<ClassResponse[]>({
     queryKey: CLASSES_QUERY_KEY,
+    enabled,
     queryFn: async () => {
       const response = await apiClient.get<ApiResponse<ClassResponse[]>>("/api/classes");
       return response.data.data ?? [];
