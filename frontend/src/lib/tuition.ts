@@ -56,14 +56,6 @@ export function validateInvoiceDescription(value: string) {
     || `Mô tả hóa đơn không được dài quá ${INVOICE_DESCRIPTION_MAX} ký tự.`;
 }
 
-// D39 mục 3: đúng 3 khối cố định, id theo dữ liệu seed của backend. Không gọi GET /api/grade-levels
-// vì route đó chỉ dành cho Quản lý.
-export const GRADE_LEVEL_OPTIONS = [
-  { value: "1", label: "Khối Mầm" },
-  { value: "2", label: "Khối Chồi" },
-  { value: "3", label: "Khối Lá" },
-];
-
 /** Ngày lập hóa đơn theo giờ Việt Nam. */
 export function formatIssuedDate(utc: string) {
   const time = Date.parse(utc);

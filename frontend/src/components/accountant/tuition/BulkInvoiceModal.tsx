@@ -15,7 +15,6 @@ import {
   defaultInvoiceDescription,
   formatAmountInput,
   formatCurrency,
-  GRADE_LEVEL_OPTIONS,
   INVOICE_DESCRIPTION_MAX,
   parseAmountInput,
   validateAmountInput,
@@ -133,8 +132,14 @@ export function BulkInvoiceModal({ fee, onClose }: BulkInvoiceModalProps) {
     shouldUnregister: true,
   });
   const values = useWatch({ control });
-  const classes = useClasses(values.scopeType === "class");
+  const needsClasses = values.scopeType === "class" || values.scopeType === "gradeLevel";
+  const classes = useClasses(needsClasses);
   const classReady = !!classes.data?.length;
+  // Khối lấy từ danh sách lớp (GET /api/grade-levels chỉ cho Quản lý); khối không có lớp thì không có trẻ để lập.
+  const gradeOptions = Array.from(
+    new Map(classes.data?.map(({ gradeLevel }) => [String(gradeLevel.id), `Khối ${gradeLevel.name}`])),
+    ([value, label]) => ({ value, label }),
+  );
 
   // Kết quả xem trước chỉ còn giá trị khi form vẫn đúng như lúc gửi.
   const request = toRequest(values);
@@ -148,7 +153,7 @@ export function BulkInvoiceModal({ fee, onClose }: BulkInvoiceModalProps) {
   const scopeLabel = !sent ? ""
     : sent.scope.type === "school" ? "Toàn trường"
       : sent.scope.type === "gradeLevel"
-        ? GRADE_LEVEL_OPTIONS.find((option) => option.value === sent.scope.id)?.label ?? "Một khối"
+        ? gradeOptions.find((option) => option.value === sent.scope.id)?.label ?? "Một khối"
         : `Lớp ${classes.data?.find((item) => item.id === sent.scope.id)?.name ?? "đã chọn"}`;
 
   // Đưa focus (và vùng nhìn trên điện thoại) tới kết quả vừa trả về.
@@ -202,7 +207,7 @@ export function BulkInvoiceModal({ fee, onClose }: BulkInvoiceModalProps) {
           ) : (
             <Button
               key="preview" type="submit" form={formId} className="min-w-32" isLoading={preview.isPending}
-              disabled={values.scopeType === "class" && !classReady}
+              disabled={needsClasses && !classReady}
             >
               Xem trước
             </Button>
@@ -307,46 +312,46 @@ export function BulkInvoiceModal({ fee, onClose }: BulkInvoiceModalProps) {
               )}
             </fieldset>
 
-            {values.scopeType === "class" && (
-              classReady ? (
-                <FormField id="bulk-class" label="Lớp" required error={errors.classId?.message}>
-                  <Select
-                    id="bulk-class"
-                    placeholder="Chọn lớp"
-                    options={classes.data!.map((item) => ({
-                      value: item.id,
-                      label: `${item.name} · Khối ${item.gradeLevel.name} · ${item.childCount} trẻ`,
-                    }))}
-                    disabled={busy}
-                    error={errors.classId?.message}
-                    aria-invalid={!!errors.classId}
-                    {...register("classId", { required: "Hãy chọn lớp." })}
-                  />
-                </FormField>
-              ) : classes.isLoading ? (
+            {needsClasses && !classReady && (
+              classes.isLoading ? (
                 <div role="status"><StatusMessage status="loading" title="Đang tải danh sách lớp…" className="p-4" /></div>
               ) : classes.isError ? (
                 <div role="alert">
                   <StatusMessage
                     status="error" className="p-4" title="Không thể tải danh sách lớp"
-                    message={classes.error.status === 403
-                      ? `${classes.error.message} Hiện chưa chọn được lớp; hãy chọn Một khối hoặc Toàn trường.`
-                      : classes.error.message}
+                    message={classes.error.message}
                     onRetry={() => { void classes.refetch(); }}
                   />
                 </div>
               ) : (
                 <StatusMessage status="empty" className="p-4" title="Chưa có lớp đang hoạt động"
-                  message="Chọn Một khối hoặc Toàn trường, hoặc nhờ Quản lý tạo lớp." />
+                  message="Cần có lớp đang hoạt động để lập theo lớp hoặc khối. Hãy nhờ Quản lý tạo lớp." />
               )
             )}
 
-            {values.scopeType === "gradeLevel" && (
+            {values.scopeType === "class" && classReady && (
+              <FormField id="bulk-class" label="Lớp" required error={errors.classId?.message}>
+                <Select
+                  id="bulk-class"
+                  placeholder="Chọn lớp"
+                  options={classes.data!.map((item) => ({
+                    value: item.id,
+                    label: `${item.name} · Khối ${item.gradeLevel.name} · ${item.childCount} trẻ`,
+                  }))}
+                  disabled={busy}
+                  error={errors.classId?.message}
+                  aria-invalid={!!errors.classId}
+                  {...register("classId", { required: "Hãy chọn lớp." })}
+                />
+              </FormField>
+            )}
+
+            {values.scopeType === "gradeLevel" && classReady && (
               <FormField id="bulk-grade" label="Khối" required error={errors.gradeLevelId?.message}>
                 <Select
                   id="bulk-grade"
                   placeholder="Chọn khối"
-                  options={GRADE_LEVEL_OPTIONS}
+                  options={gradeOptions}
                   disabled={busy}
                   error={errors.gradeLevelId?.message}
                   aria-invalid={!!errors.gradeLevelId}
