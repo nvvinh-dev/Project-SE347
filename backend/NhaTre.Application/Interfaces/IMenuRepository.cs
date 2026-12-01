@@ -22,8 +22,12 @@ public interface IMenuRepository
 
     Task<IReadOnlyList<string>> GetChildAllergenCodesAsync(Guid childId);
 
-    // Các trẻ có ít nhất một dị nguyên trong allergenCodes, mỗi trẻ kèm toàn bộ dị nguyên của mình
+    // Các trẻ có ít nhất một mã trong allergenCodes, mỗi trẻ kèm toàn bộ thành phần gây dị ứng của mình
     Task<IReadOnlyList<ChildAllergenProfile>> FindChildrenWithAnyAllergenAsync(IReadOnlyCollection<string> allergenCodes);
+
+    // Mọi mã (đã đúng dạng qua validator) đều có trong danh mục; danh sách rỗng thì true. Mục "Khác" không bao
+    // giờ bị xóa nên mã đã có lúc kiểm thì vẫn còn lúc ghi
+    Task<bool> AllergenCodesExistAsync(IReadOnlyCollection<string> allergenCodes);
 
     // Mã → tên tiếng Việt trong bảng allergens, để soạn nội dung thông báo
     Task<IReadOnlyDictionary<string, string>> GetAllergenNamesAsync();

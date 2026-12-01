@@ -43,17 +43,21 @@ public interface IHealthService
     // nào thì hai danh sách rỗng
     Task<ChildHealthResponse?> GetChildHealthForGuardianAsync(Guid childId, Guid parentUserId);
 
-    // FR-HEALTH-08: danh mục 10 dị nguyên cố định
+    // FR-HEALTH-08: danh mục thành phần gây dị ứng, 10 mục cố định rồi các mục "Khác"
     Task<IReadOnlyList<AllergenResponse>> GetAllergensAsync();
 
-    // Dị nguyên của một trẻ theo từng phạm vi; null khi trẻ không tồn tại hoặc ngoài phạm vi (Y tế: chỉ khi
-    // không tồn tại), trẻ chưa có dị nguyên thì danh sách rỗng
+    // Thêm mục "Khác"; tên đã có thì DuplicateName kèm mục đã có
+    Task<CreateAllergenResult> CreateAllergenAsync(CreateAllergenRequest request);
+
+    // Thành phần gây dị ứng của một trẻ theo từng phạm vi; null khi trẻ không tồn tại hoặc ngoài phạm vi (Y tế: chỉ khi
+    // không tồn tại), trẻ chưa có mục nào thì danh sách rỗng
     Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfChildAsync(Guid childId);
 
     Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfHomeroomChildAsync(Guid childId, Guid teacherUserId);
 
     Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfChildForGuardianAsync(Guid childId, Guid parentUserId);
 
-    // Trả danh sách dị nguyên sau khi thay; null khi trẻ không tồn tại
-    Task<IReadOnlyList<AllergenResponse>?> UpdateAllergensOfChildAsync(Guid childId, UpdateChildAllergensRequest request);
+    // Trả danh sách sau khi thay; ChildNotFound khi trẻ không tồn tại, UnknownAllergen khi có mã chưa có trong
+    // danh mục
+    Task<UpdateChildAllergensResult> UpdateAllergensOfChildAsync(Guid childId, UpdateChildAllergensRequest request);
 }

@@ -27,9 +27,10 @@ namespace NhaTre.API.Controllers;
 // trên không mở cho phụ huynh
 // FR-HEALTH-06: chỉ Y tế ghi, sửa hoặc xóa trắng lưu ý sức khỏe của trẻ toàn trường (BR-HEALTH-07);
 // vai trò khác, kể cả giáo viên phụ trách lớp và phụ huynh của trẻ → 403 (AC-HEALTH-12, AC-HEALTH-15)
-// FR-HEALTH-08: chỉ Y tế ghi dị nguyên của trẻ toàn trường, chọn trong danh mục cố định (BR-HEALTH-09);
-// người xem như lưu ý sức khỏe: Y tế mọi trẻ, Giáo viên trẻ lớp mình, Phụ huynh con mình. Kế toán, Admin
-// không xem dị nguyên của trẻ → 403 (D39 mục 19, AC-HEALTH-20)
+// FR-HEALTH-08: chỉ Y tế ghi thành phần gây dị ứng của trẻ toàn trường, chọn trong danh mục (BR-HEALTH-09);
+// Y tế và Kế toán thêm được mục "Khác" vào danh mục. Người xem như lưu ý sức khỏe: Y tế mọi trẻ, Giáo viên
+// trẻ lớp mình, Phụ huynh con mình. Kế toán, Admin không xem thành phần gây dị ứng của trẻ → 403
+// (D39 mục 19, AC-HEALTH-20)
 [ApiController]
 [Route("api")]
 [Authorize]
@@ -41,6 +42,7 @@ public class HealthController : ControllerBase
     private readonly IValidator<GrowthMeasurementRequest> _growthMeasurementValidator;
     private readonly IValidator<UpdateHealthNotesRequest> _updateHealthNotesValidator;
     private readonly IValidator<UpdateChildAllergensRequest> _updateChildAllergensValidator;
+    private readonly IValidator<CreateAllergenRequest> _createAllergenValidator;
 
     public HealthController(
         IHealthService healthService,
@@ -48,7 +50,8 @@ public class HealthController : ControllerBase
         IValidator<BatchQuickHealthStatusRequest> batchQuickHealthStatusValidator,
         IValidator<GrowthMeasurementRequest> growthMeasurementValidator,
         IValidator<UpdateHealthNotesRequest> updateHealthNotesValidator,
-        IValidator<UpdateChildAllergensRequest> updateChildAllergensValidator)
+        IValidator<UpdateChildAllergensRequest> updateChildAllergensValidator,
+        IValidator<CreateAllergenRequest> createAllergenValidator)
     {
         _healthService = healthService;
         _quickHealthStatusValidator = quickHealthStatusValidator;
@@ -56,6 +59,7 @@ public class HealthController : ControllerBase
         _growthMeasurementValidator = growthMeasurementValidator;
         _updateHealthNotesValidator = updateHealthNotesValidator;
         _updateChildAllergensValidator = updateChildAllergensValidator;
+        _createAllergenValidator = createAllergenValidator;
     }
 
     [HttpGet("quick-health-statuses/{id:guid}")]
@@ -181,9 +185,9 @@ public class HealthController : ControllerBase
         return Ok(ApiResponse<SchoolChildResponse>.Ok(result));
     }
 
-    // Danh mục 10 dị nguyên cố định theo sort_order (D39 mục 19). Danh mục không có dữ liệu riêng của trẻ nào,
-    // nên mở cho mọi vai trò có màn hình dùng tới mã dị nguyên: Y tế chọn dị nguyên của trẻ, Kế toán gắn dị
-    // nguyên cho thực đơn (FR-MENU-03), Giáo viên và Phụ huynh đổi mã sang tên. Admin không có màn hình nào → 403
+    // Danh mục thành phần gây dị ứng theo sort_order: 10 mục cố định rồi các mục "Khác" (D39 mục 19). Danh mục
+    // không có dữ liệu riêng của trẻ nào, nên mở cho mọi vai trò có màn hình dùng tới mã: Y tế chọn cho trẻ, Kế
+    // toán gắn cho thực đơn (FR-MENU-03), Giáo viên và Phụ huynh đổi mã sang tên. Admin không có màn hình nào → 403
     [HttpGet("allergens")]
     [Authorize(Roles = $"{Roles.Medical},{Roles.Accountant},{Roles.Teacher},{Roles.Parent}")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<AllergenResponse>>>> GetAllergens()
@@ -192,8 +196,37 @@ public class HealthController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<AllergenResponse>>.Ok(result));
     }
 
+    // Thêm mục "Khác" khi thành phần chưa có trong danh mục (D39 mục 19). Chỉ hai vai trò gắn thành phần gây dị ứng:
+    // Y tế cho trẻ, Kế toán cho thực đơn. Tên đã có (không phân biệt hoa thường) → 409 kèm mục đã có trong data để
+    // màn hình chọn luôn mục đó
+    [HttpPost("allergens")]
+    [Authorize(Roles = $"{Roles.Medical},{Roles.Accountant}")]
+    public async Task<ActionResult<ApiResponse<AllergenResponse>>> CreateAllergen([FromBody] CreateAllergenRequest request)
+    {
+        var validationResult = await _createAllergenValidator.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            var errors = validationResult.Errors.Select(e => e.ErrorMessage).ToList();
+            return BadRequest(ApiResponse<AllergenResponse>.Fail(errors));
+        }
+
+        var result = await _healthService.CreateAllergenAsync(request);
+
+        if (result.Outcome == CreateAllergenOutcome.DuplicateName)
+        {
+            return Conflict(new ApiResponse<AllergenResponse>
+            {
+                Success = false,
+                Data = result.Allergen,
+                Message = "Thành phần này đã có trong danh mục."
+            });
+        }
+
+        return CreatedAtAction(nameof(GetAllergens), null, ApiResponse<AllergenResponse>.Ok(result.Allergen!));
+    }
+
     // Ba vai trò nhận cùng một DTO, chỉ khác phạm vi, nên dùng chung một route (api-conventions §7.2). Trẻ
-    // không tồn tại và trẻ ngoài phạm vi cùng trả 404; trẻ chưa có dị nguyên thì danh sách rỗng. Nhánh còn lại
+    // không tồn tại và trẻ ngoài phạm vi cùng trả 404; trẻ chưa có mục nào thì danh sách rỗng. Nhánh còn lại
     // là nhánh phụ huynh: thêm vai trò vào Roles của action này thì phải thêm nhánh cho vai trò đó, nếu không
     // vai trò mới bị lọc theo child_guardians và luôn nhận 404
     [HttpGet("children/{childId:guid}/allergens")]
@@ -214,8 +247,8 @@ public class HealthController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<AllergenResponse>>.Ok(result));
     }
 
-    // Thay toàn bộ dị nguyên của trẻ; gửi danh sách rỗng là bỏ hết (D39 mục 19). Trả danh sách sau khi thay,
-    // cùng dạng với GET. Validator chạy trước nên mã sai luôn là 400 kể cả khi trẻ không tồn tại
+    // Thay toàn bộ thành phần gây dị ứng của trẻ; gửi danh sách rỗng là bỏ hết (D39 mục 19). Trả danh sách sau
+    // khi thay, cùng dạng với GET. Mã sai dạng hay chưa có trong danh mục luôn là 400 kể cả khi trẻ không tồn tại
     [HttpPut("children/{childId:guid}/allergens")]
     [Authorize(Roles = Roles.Medical)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<AllergenResponse>>>> UpdateChildAllergens(
@@ -230,10 +263,16 @@ public class HealthController : ControllerBase
 
         var result = await _healthService.UpdateAllergensOfChildAsync(childId, request);
 
-        if (result is null)
+        if (result.Outcome == UpdateChildAllergensOutcome.UnknownAllergen)
+        {
+            return BadRequest(ApiResponse<IReadOnlyList<AllergenResponse>>.Fail(
+                "Danh sách thành phần gây dị ứng có mã không nằm trong danh mục."));
+        }
+
+        if (result.Outcome == UpdateChildAllergensOutcome.ChildNotFound)
             return NotFound(ApiResponse<IReadOnlyList<AllergenResponse>>.Fail("Không tìm thấy trẻ."));
 
-        return Ok(ApiResponse<IReadOnlyList<AllergenResponse>>.Ok(result));
+        return Ok(ApiResponse<IReadOnlyList<AllergenResponse>>.Ok(result.Allergens!));
     }
 
     // Lưu ý sức khỏe kèm sức khỏe nhanh và số đo, mỗi danh sách mới nhất trước; con mình chưa có bản ghi

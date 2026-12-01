@@ -13,7 +13,7 @@ namespace NhaTre.API.Controllers;
 // FR-MENU-01: chỉ Kế toán tạo và sửa thực đơn tuần, không xóa (D40 mục 1).
 // FR-MENU-02: Phụ huynh xem thực đơn tuần, chỉ đọc. Thực đơn áp dụng chung cho toàn trường nên không lọc
 // theo trẻ hay lớp (BR-MENU-02): Kế toán và Phụ huynh dùng chung route xem, cùng một DTO.
-// FR-MENU-03: mỗi ngày có thêm dị nguyên của món; Phụ huynh xem kèm childId thì biết ngày trùng dị ứng của con.
+// FR-MENU-03: mỗi ngày có thêm thành phần gây dị ứng của món; Phụ huynh xem kèm childId thì biết ngày trùng dị ứng của con.
 // Roles gắn theo từng action; [Authorize] ở mức class để action nào quên gắn Roles vẫn bắt đăng nhập
 [ApiController]
 [Route("api/weekly-menus")]
@@ -35,8 +35,8 @@ public class MenuController : ControllerBase
     }
 
     // Tuần chưa có thực đơn thì 404, không tạo bản ghi rỗng (UC-MENU-02 E1).
-    // FR-MENU-03: Phụ huynh gửi thêm childId để biết ngày nào trùng dị nguyên của con; trẻ không phải con mình
-    // → 404 (BR-SCOPE-01). Kế toán không được nhận dị nguyên của trẻ (D39 mục 19) nên gửi childId → 403
+    // FR-MENU-03: Phụ huynh gửi thêm childId để biết ngày nào trùng thành phần gây dị ứng của con; trẻ không phải con mình
+    // → 404 (BR-SCOPE-01). Kế toán không được nhận thành phần gây dị ứng của trẻ (D39 mục 19) nên gửi childId → 403
     [HttpGet]
     [Authorize(Roles = $"{Roles.Accountant},{Roles.Parent}")]
     public async Task<ActionResult<ApiResponse<WeeklyMenuResponse>>> GetByWeek(
@@ -90,14 +90,18 @@ public class MenuController : ControllerBase
 
         var result = await _menuService.CreateAsync(request);
 
-        if (result is null)
+        if (result.Outcome == MenuSaveOutcome.UnknownAllergen)
+            return BadRequest(ApiResponse<WeeklyMenuResponse>.Fail(UnknownAllergenMessage));
+
+        if (result.Outcome == MenuSaveOutcome.WeekAlreadyHasMenu)
             return Conflict(ApiResponse<WeeklyMenuResponse>.Fail(
                 "Tuần này đã có thực đơn. Hãy sửa thực đơn đã có thay vì tạo mới."));
 
         // Thực đơn được tìm theo tuần nên Location trỏ về GET theo weekStartDate, ghi dạng yyyy-MM-dd
+        var menu = result.Menu!;
         return CreatedAtAction(nameof(GetByWeek),
-            new { weekStartDate = result.WeekStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
-            ApiResponse<WeeklyMenuResponse>.Ok(result));
+            new { weekStartDate = menu.WeekStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) },
+            ApiResponse<WeeklyMenuResponse>.Ok(menu));
     }
 
     // Gửi lại đủ các ngày của tuần: ngày không gửi bị gỡ khỏi thực đơn. Không đổi được tuần
@@ -114,11 +118,17 @@ public class MenuController : ControllerBase
 
         var result = await _menuService.UpdateAsync(id, request);
 
-        if (result is null)
+        if (result.Outcome == MenuSaveOutcome.UnknownAllergen)
+            return BadRequest(ApiResponse<WeeklyMenuResponse>.Fail(UnknownAllergenMessage));
+
+        if (result.Outcome == MenuSaveOutcome.MenuNotFound)
             return NotFound(ApiResponse<WeeklyMenuResponse>.Fail("Không tìm thấy thực đơn tuần."));
 
-        return Ok(ApiResponse<WeeklyMenuResponse>.Ok(result));
+        return Ok(ApiResponse<WeeklyMenuResponse>.Ok(result.Menu!));
     }
+
+    // Mã đúng dạng nhưng chưa có trong danh mục (mục "Khác" không tồn tại); mã sai dạng đã bị validator chặn
+    private const string UnknownAllergenMessage = "Thực đơn có thành phần gây dị ứng không nằm trong danh mục.";
 
     private Guid CurrentUserId() => Guid.Parse(User.FindFirst(JwtRegisteredClaimNames.Sub)!.Value);
 }

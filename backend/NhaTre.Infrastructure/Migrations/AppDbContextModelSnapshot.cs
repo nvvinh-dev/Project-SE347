@@ -108,8 +108,12 @@ namespace NhaTre.Infrastructure.Migrations
             modelBuilder.Entity("NhaTre.Domain.Entities.Allergen", b =>
                 {
                     b.Property<short>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("smallint")
                         .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<short>("Id"), 11L, null, null, null, null, null);
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -119,7 +123,8 @@ namespace NhaTre.Infrastructure.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
                     b.Property<short>("SortOrder")

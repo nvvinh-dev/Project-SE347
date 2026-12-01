@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using NhaTre.Application.DTOs.Health;
 using NhaTre.Application.Interfaces;
 using NhaTre.Domain.Constants;
@@ -241,14 +242,15 @@ public class HealthService : IHealthService
             growthMeasurements.Select(ToChildGrowthMeasurement).ToList());
     }
 
-    // FR-HEALTH-08. Danh mục cố định cho màn hình chọn dị nguyên của Y tế và thực đơn của Kế toán (D39 mục 19)
+    // FR-HEALTH-08. Danh mục cho màn hình chọn thành phần gây dị ứng của Y tế và thực đơn của Kế toán: 10 mục cố
+    // định rồi các mục "Khác" theo thứ tự thêm (D39 mục 19)
     public async Task<IReadOnlyList<AllergenResponse>> GetAllergensAsync()
     {
         var allergens = await _healthRepository.GetAllergensAsync();
         return allergens.Select(ToAllergen).ToList();
     }
 
-    // Y tế xem dị nguyên của trẻ toàn trường (D43 mục 2), nên chỉ trẻ không tồn tại mới là 404
+    // Y tế xem thành phần gây dị ứng của trẻ toàn trường (D43 mục 2), nên chỉ trẻ không tồn tại mới là 404
     public async Task<IReadOnlyList<AllergenResponse>?> GetAllergensOfChildAsync(Guid childId)
         => ToAllergens(await _healthRepository.FindAllergensOfChildAsync(childId));
 
@@ -263,12 +265,50 @@ public class HealthService : IHealthService
         Guid childId, Guid parentUserId)
         => ToAllergens(await _healthRepository.FindAllergensOfChildOfGuardianAsync(childId, parentUserId));
 
-    // FR-HEALTH-08. Chỉ Y tế ghi, cho trẻ toàn trường (BR-HEALTH-09). Validator đã chặn danh sách null, mã ngoài
-    // danh mục và mã lặp, nên sai thì danh sách cũ giữ nguyên (AC-HEALTH-20). Từ request kế tiếp cảnh báo dị ứng
-    // dùng danh sách mới (UC-HEALTH-07). Không sinh thông báo (D39 mục 6), không ghi security_events (D50)
-    public async Task<IReadOnlyList<AllergenResponse>?> UpdateAllergensOfChildAsync(
+    // FR-HEALTH-08: Y tế hoặc Kế toán thêm mục "Khác" khi thành phần không có trong danh mục (D39 mục 19). Tên
+    // chuẩn hóa (Unicode NFC, gộp khoảng trắng) trước khi so trùng và lưu, để cùng một tên gõ bằng hai bộ gõ
+    // khác nhau không thành hai mục. Trùng tên đã có thì trả mục đó kèm DuplicateName. Không sinh thông báo,
+    // không ghi security_events (D50)
+    public async Task<CreateAllergenResult> CreateAllergenAsync(CreateAllergenRequest request)
+    {
+        var name = NormalizeAllergenName(request.Name!);
+
+        var existing = await _healthRepository.FindAllergenByNameAsync(name);
+        if (existing is not null)
+            return new CreateAllergenResult(CreateAllergenOutcome.DuplicateName, ToAllergen(existing));
+
+        var created = await _healthRepository.AddAllergenAsync(name);
+        if (created is null)
+        {
+            // Người khác vừa thêm cùng tên giữa lúc kiểm và lúc ghi
+            existing = await _healthRepository.FindAllergenByNameAsync(name);
+            return new CreateAllergenResult(
+                CreateAllergenOutcome.DuplicateName, existing is null ? null : ToAllergen(existing));
+        }
+
+        return new CreateAllergenResult(CreateAllergenOutcome.Created, ToAllergen(created));
+    }
+
+    // FR-HEALTH-08. Chỉ Y tế ghi, cho trẻ toàn trường (BR-HEALTH-09). Validator đã chặn danh sách null, mã sai dạng
+    // và mã lặp; ở đây đối chiếu mã với danh mục trước khi tìm trẻ, để mã sai luôn là 400 như validator. Sai
+    // thì danh sách cũ giữ nguyên (AC-HEALTH-20). Từ request kế tiếp cảnh báo dị ứng dùng danh sách mới
+    // (UC-HEALTH-07). Không sinh thông báo (D39 mục 6), không ghi security_events (D50)
+    public async Task<UpdateChildAllergensResult> UpdateAllergensOfChildAsync(
         Guid childId, UpdateChildAllergensRequest request)
-        => ToAllergens(await _healthRepository.ReplaceAllergensOfChildAsync(childId, request.AllergenCodes!));
+    {
+        if (!await _healthRepository.AllergenCodesExistAsync(request.AllergenCodes!))
+            return new UpdateChildAllergensResult(UpdateChildAllergensOutcome.UnknownAllergen);
+
+        var allergens = ToAllergens(
+            await _healthRepository.ReplaceAllergensOfChildAsync(childId, request.AllergenCodes!));
+        return allergens is null
+            ? new UpdateChildAllergensResult(UpdateChildAllergensOutcome.ChildNotFound)
+            : new UpdateChildAllergensResult(UpdateChildAllergensOutcome.Success, allergens);
+    }
+
+    private static string NormalizeAllergenName(string name)
+        => string.Join(' ', name.Normalize(NormalizationForm.FormC)
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static string QuickHealthStatusMessage(string childFullName, QuickHealthStatus quickHealthStatus)
     {
