@@ -6,6 +6,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { LinkButton } from "@/components/ui/LinkButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
@@ -74,10 +75,10 @@ export function HealthNotesScreen() {
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5">
       <PageHeader title="Lưu ý sức khỏe" description="Ghi lưu ý sức khỏe và dị nguyên thức ăn theo thông tin phụ huynh cung cấp">
-        <Button variant="primary" size="sm" className="min-h-11" disabled={isBusy}
-          onClick={() => { if (hasUnsavedChanges) setPendingChildId("warnings"); else router.push("/medical/allergy-warnings"); }}>
+        <LinkButton href="/medical/allergy-warnings" variant="primary" disabled={isBusy}
+          onNavigate={(event) => { if (hasUnsavedChanges) { event.preventDefault(); setPendingChildId("warnings"); } }}>
           Cảnh báo dị ứng tuần
-        </Button>
+        </LinkButton>
       </PageHeader>
 
       {childrenQuery.isLoading ? <StatusMessage status="loading" title="Đang tải danh sách trẻ toàn trường..." />
@@ -162,6 +163,10 @@ export function HealthNotesScreen() {
 
               <div className="p-4 sm:p-5">
                 <HealthProfileEditor key={selectedChild.id} child={selectedChild} notesReadFailed={childrenQuery.isError}
+                  reloadChild={async () => {
+                    const result = await childrenQuery.refetch();
+                    return result.isSuccess ? result.data.find((item) => item.id === selectedChild.id) : undefined;
+                  }}
                   onDirtyChange={setProfileDirty} onBusyChange={setIsBusy} />
               </div>
             </section>}

@@ -46,8 +46,8 @@ export function useSaveChildAllergens(childId: string) {
       await client.invalidateQueries({ queryKey: warningsKey(user?.userId) });
     },
     onError: async (error) => {
-      // Mất kết nối có thể xảy ra sau khi đã ghi; đọc lại trước khi cho phép gửi tiếp.
-      if (error.status === null) await client.invalidateQueries({ queryKey: childKey(user?.userId, childId) });
+      // Hồ sơ sẽ đọc lại dị nguyên trước khi mở khóa lưu; cảnh báo cũng cần được làm mới.
+      if (error.status === null) await client.invalidateQueries({ queryKey: warningsKey(user?.userId) });
     },
   });
 }

@@ -19,22 +19,23 @@ interface ProfileValues { healthNotes: string; allergenCodes: string[] }
 interface Props {
   child: SchoolChild;
   notesReadFailed: boolean;
+  reloadChild: () => Promise<SchoolChild | undefined>;
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
 }
 
-export function HealthProfileEditor({ child, notesReadFailed, onDirtyChange, onBusyChange }: Props) {
+export function HealthProfileEditor({ child, notesReadFailed, reloadChild, onDirtyChange, onBusyChange }: Props) {
   const id = useId();
   const allergensQuery = useChildAllergens(child.id);
   const catalog = useAllergens();
   const notesMutation = useSaveHealthNotes();
   const allergensMutation = useSaveChildAllergens(child.id);
   const lock = useRef(false);
-  const summaryRef = useRef<HTMLDivElement>(null);
+  const focusSummary = useRef(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ success: string[]; errors: string[] } | null>(null);
   const { register, control, reset, resetField, setValue, getFieldState, handleSubmit, formState: { errors, dirtyFields } } = useForm<ProfileValues>({
     defaultValues: { healthNotes: child.healthNotes ?? "", allergenCodes: allergensQuery.data?.map((item) => item.code) ?? [] },
     mode: "onChange",
@@ -48,6 +49,7 @@ export function HealthProfileEditor({ child, notesReadFailed, onDirtyChange, onB
   const overLimit = rawNotes.trim().length > 1000;
   const allergensReady = Boolean(allergensQuery.data && catalog.data?.length) && !allergensQuery.isError && !catalog.isError;
   const canSave = changed && !overLimit && (!notesChanged || !notesReadFailed) && (!allergensChanged || allergensReady);
+  const matchesAfterReload = Boolean(feedback?.errors.length) && !changed && !notesReadFailed && allergensQuery.isSuccess;
 
   // Giữ được danh sách đã lưu ngay cả khi danh mục checkbox chưa tải xong.
   useEffect(() => { register("allergenCodes"); }, [register]);
@@ -68,31 +70,48 @@ export function HealthProfileEditor({ child, notesReadFailed, onDirtyChange, onB
     setSaving(true);
     setFeedback(null);
     try {
-      const [notesResult, allergensResult] = await saveHealthProfileChanges({
+      let [notesResult, allergensResult] = await saveHealthProfileChanges({
         ...(notesChanged ? { healthNotes: values.healthNotes.trim() } : {}),
         ...(allergensChanged ? { allergenCodes: values.allergenCodes } : {}),
       }, (healthNotes) => notesMutation.mutateAsync({ childId: child.id, healthNotes }),
       (codes) => allergensMutation.mutateAsync(codes));
-      const messages: string[] = [];
+      let reconciled = false;
+      // Chỉ xác nhận sau khi đọc lại thành công và khớp đúng nội dung vừa gửi.
+      const [notesRead, allergensRead] = await Promise.allSettled([
+        notesResult.status === "rejected" && toApiError(notesResult.reason).status === null ? reloadChild() : Promise.resolve(undefined),
+        allergensResult.status === "rejected" && toApiError(allergensResult.reason).status === null ? allergensQuery.refetch() : Promise.resolve(undefined),
+      ]);
+      if (notesRead.status === "fulfilled" && notesRead.value && (notesRead.value.healthNotes ?? "") === values.healthNotes.trim()) {
+        notesResult = { status: "fulfilled", value: notesRead.value };
+        reconciled = true;
+      }
+      if (allergensRead.status === "fulfilled" && allergensRead.value?.isSuccess &&
+        allergensRead.value.data.length === values.allergenCodes.length && allergensRead.value.data.every((item) => values.allergenCodes.includes(item.code))) {
+        allergensResult = { status: "fulfilled", value: allergensRead.value.data };
+        reconciled = true;
+      }
+      const success: string[] = [];
+      const failures: string[] = [];
       if (notesResult.status === "fulfilled" && notesResult.value) {
         resetField("healthNotes", { defaultValue: notesResult.value.healthNotes ?? "" });
-        messages.push("Đã lưu lưu ý sức khỏe.");
+        success.push("Đã lưu lưu ý sức khỏe.");
       } else if (notesResult.status === "rejected") {
         const error = toApiError(notesResult.reason);
-        messages.push(`${error.status === null ? "Chưa nhận được xác nhận lưu lưu ý sức khỏe" : "Lưu ý sức khỏe chưa lưu"}: ${error.message}`);
+        failures.push(`${error.status === null ? "Chưa xác minh được máy chủ đã lưu lưu ý sức khỏe" : "Lưu ý sức khỏe chưa lưu"}: ${error.message}`);
       }
       if (allergensResult.status === "fulfilled" && allergensResult.value) {
         resetField("allergenCodes", { defaultValue: allergensResult.value.map((item) => item.code) });
-        messages.push("Đã lưu dị nguyên thức ăn.");
+        success.push("Đã lưu dị nguyên thức ăn.");
       } else if (allergensResult.status === "rejected") {
         const error = toApiError(allergensResult.reason);
-        messages.push(`${error.status === null ? "Chưa nhận được xác nhận lưu dị nguyên thức ăn" : "Dị nguyên thức ăn chưa lưu"}: ${error.message}`);
+        failures.push(`${error.status === null ? "Chưa xác minh được máy chủ đã lưu dị nguyên thức ăn" : "Dị nguyên thức ăn chưa lưu"}: ${error.message}`);
       }
       const error = notesResult.status === "rejected" || allergensResult.status === "rejected";
-      setFeedback({ error, message: error ? `${messages.join(" ")} Nội dung vừa nhập được giữ nguyên. Kiểm tra dữ liệu trước khi lưu lại.` : "Đã lưu thay đổi." });
+      setFeedback({ success: error ? success : [reconciled ? "Máy chủ đã ghi nhận thay đổi." : "Đã lưu thay đổi."],
+        errors: error ? [...failures, "Nội dung chưa được xác nhận lưu được giữ nguyên. Kiểm tra dữ liệu trước khi lưu lại."] : [] });
       if (!error) {
+        focusSummary.current = true;
         setEditing(false);
-        requestAnimationFrame(() => summaryRef.current?.focus());
       }
     } finally {
       lock.current = false;
@@ -107,8 +126,13 @@ export function HealthProfileEditor({ child, notesReadFailed, onDirtyChange, onB
     else void save(values);
   }
 
-  if (!editing) return <div ref={summaryRef} tabIndex={-1} aria-label="Thông tin sức khỏe đã lưu" className="min-w-0 space-y-4 outline-none">
-    {feedback && <p role="status" className="rounded-lg bg-success-bg p-3 text-sm text-success">{feedback.message}</p>}
+  if (!editing) return <div ref={(node) => {
+    if (node && focusSummary.current) {
+      focusSummary.current = false;
+      node.focus();
+    }
+  }} tabIndex={-1} aria-label="Thông tin sức khỏe đã lưu" className="min-w-0 space-y-4 outline-none">
+    {feedback?.success.length ? <p role="status" className="rounded-lg bg-success-bg p-3 text-sm text-success">{feedback.success.join(" ")}</p> : null}
     <section aria-label="Lưu ý sức khỏe đã lưu" className="space-y-2">
       <h3 className="text-sm font-semibold text-foreground">Lưu ý sức khỏe</h3>
       <p data-testid="saved-health-notes" className="whitespace-pre-wrap break-words rounded-lg border border-border bg-background p-3 text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">
@@ -162,17 +186,20 @@ export function HealthProfileEditor({ child, notesReadFailed, onDirtyChange, onB
             <span className="min-w-0 break-words">{item.name}</span>
           </label>)}
         </fieldset>}
-      {allergensQuery.data && !allergensQuery.data.length && <p className="text-xs text-muted">Chưa ghi nhận dị nguyên thức ăn của trẻ.</p>}
     </section>
     {saving && <p role="status" className="text-sm text-brand-text">Đang lưu thay đổi...</p>}
-    {feedback && <p role={feedback.error ? "alert" : "status"} className={`rounded-lg p-3 text-sm ${feedback.error ? "bg-danger-bg text-danger" : "bg-success-bg text-success"}`}>{feedback.message}</p>}
+    {matchesAfterReload ? <p role="status" className="rounded-lg bg-success-bg p-3 text-sm text-success">Thông tin hiện tại khớp với dữ liệu máy chủ. Chọn Xong để xem thông tin đã lưu.</p>
+      : <>
+        {feedback?.success.length ? <p role="status" className="rounded-lg bg-success-bg p-3 text-sm text-success">{feedback.success.join(" ")}</p> : null}
+        {feedback?.errors.length ? <p role="alert" className="rounded-lg bg-danger-bg p-3 text-sm text-danger">{feedback.errors.join(" ")}</p> : null}
+      </>}
     <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
       <Button variant="secondary" className="min-h-11" disabled={saving} onClick={() => {
         reset({ healthNotes: child.healthNotes ?? "", allergenCodes: allergensQuery.data?.map((item) => item.code) ?? [] });
         setFeedback(null);
+        focusSummary.current = true;
         setEditing(false);
-        requestAnimationFrame(() => summaryRef.current?.focus());
-      }}>Hủy thay đổi</Button>
+      }}>{matchesAfterReload ? "Xong" : "Hủy thay đổi"}</Button>
       <Button type="submit" className="min-h-11" isLoading={saving} disabled={!canSave}>Lưu thay đổi</Button>
     </div>
     <ConfirmDialog isOpen={confirmClear} title="Xóa thông tin đã chọn?" description="Phần lưu ý được xóa trắng hoặc dị nguyên được bỏ chọn sẽ được cập nhật sau khi lưu. Phần không thay đổi vẫn được giữ nguyên."
