@@ -46,5 +46,9 @@ export function useSaveHealthNotes() {
       queryClient.setQueryData<HealthHistoryData>(healthHistoryQueryKey(user?.userId, child.id),
         (current) => current ? { ...current, child } : undefined);
     },
+    onError: async (error) => {
+      // Đọc lại khi mất kết nối để kiểm tra thao tác trước có được máy chủ ghi nhận hay chưa.
+      if (error.status === null) await queryClient.invalidateQueries({ queryKey: schoolChildrenKey(user?.userId) });
+    },
   });
 }
