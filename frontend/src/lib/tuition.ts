@@ -49,6 +49,13 @@ export function validateAmountInput(value: string) {
   return true;
 }
 
+export function validateInvoiceDescription(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "Mô tả hóa đơn không được để trống.";
+  return trimmed.length <= INVOICE_DESCRIPTION_MAX
+    || `Mô tả hóa đơn không được dài quá ${INVOICE_DESCRIPTION_MAX} ký tự.`;
+}
+
 /** Ngày lập hóa đơn theo giờ Việt Nam. */
 export function formatIssuedDate(utc: string) {
   const time = Date.parse(utc);

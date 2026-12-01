@@ -2,6 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
 import type {
+  BulkInvoicePreviewResponse,
+  BulkInvoiceRequest,
+  BulkInvoiceResponse,
   InvoiceRequest,
   InvoiceResponse,
   PaymentResponse,
@@ -11,6 +14,7 @@ import type {
   TuitionFeeResponse,
 } from "@/types/tuition";
 import { useApiMutation, useApiQuery } from "./useApiQuery";
+import { CLASSES_QUERY_KEY } from "./useClasses";
 
 export const TUITION_FEES_QUERY_KEY = ["tuition-fees"] as const;
 export const INVOICES_QUERY_KEY = ["invoices"] as const;
@@ -94,6 +98,41 @@ export function useSaveInvoice() {
       // Tạo: 409 là chưa có biểu phí.
       if (!id && error.status === 409) {
         return queryClient.invalidateQueries({ queryKey: TUITION_FEES_QUERY_KEY, exact: true });
+      }
+    },
+  });
+}
+
+// FR-TUITION-10: xem trước không ghi gì; 404 là biểu phí hoặc lớp vừa chọn không còn.
+export function usePreviewBulkInvoices() {
+  const queryClient = useQueryClient();
+  return useApiMutation<BulkInvoicePreviewResponse, BulkInvoiceRequest>({
+    mutationFn: async (data) => {
+      const response = await apiClient.post<ApiResponse<BulkInvoicePreviewResponse>>("/api/invoices/bulk/preview", data);
+      return readData(response.data, response.status, "Không thể xem trước hóa đơn.");
+    },
+    onError: (error) => {
+      if (error.status !== 404) return;
+      void queryClient.invalidateQueries({ queryKey: TUITION_FEES_QUERY_KEY, exact: true });
+      void queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });
+    },
+  });
+}
+
+export function useCreateBulkInvoices() {
+  const queryClient = useQueryClient();
+  return useApiMutation<BulkInvoiceResponse, BulkInvoiceRequest>({
+    mutationFn: async (data) => {
+      const response = await apiClient.post<ApiResponse<BulkInvoiceResponse>>("/api/invoices/bulk", data);
+      return readData(response.data, response.status, "Không thể lập hóa đơn hàng loạt.");
+    },
+    // Tải lại cả khi lỗi: backend có thể trả 500 sau khi đã lưu hóa đơn (lỗi lúc gửi thông báo).
+    onSettled: (_data, error) => {
+      void queryClient.invalidateQueries({ queryKey: INVOICES_QUERY_KEY, exact: true });
+      void queryClient.invalidateQueries({ queryKey: REVENUE_REPORT_QUERY_KEY, exact: true });
+      if (error?.status === 404) {
+        void queryClient.invalidateQueries({ queryKey: TUITION_FEES_QUERY_KEY, exact: true });
+        void queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });
       }
     },
   });
