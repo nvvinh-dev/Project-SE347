@@ -25,6 +25,7 @@ import {
   type StudentAttendanceItem,
 } from "@/types/attendance";
 import { ClassBatchButton } from "../_components/ClassBatchSection";
+import AbsenceFollowUpSection from "./AbsenceFollowUpSection";
 
 type Filter = "All" | "Unchecked" | AttendanceStatus;
 type Filters = { search: string; status: Filter };
@@ -243,6 +244,7 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
     },
     onSettled: () => {
       submitLock.current = false;
+      void queryClient.invalidateQueries({ queryKey: ["teacher-absence-follow-ups", user?.userId] });
     },
   });
 
@@ -570,7 +572,7 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
   };
 
   const renderStudentName = (student: StudentAttendanceItem) => (
-    <div className="flex items-center gap-1.5 sm:gap-2">
+    <div className="flex min-h-11 items-center gap-1.5 sm:gap-2 lg:min-h-0">
       <span className="min-w-0 break-words text-sm font-medium text-foreground">{student.fullName}</span>
       {student.healthNotes?.trim() && (
         <Button
@@ -810,7 +812,7 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
                   <li
                     key={student.childId}
                     id={`student-attendance-${student.childId}`}
-                    className="space-y-3 p-3.5 sm:p-4"
+                    className="p-3.5 sm:p-4"
                   >
                     {renderStudentName(student)}
                     <div className="w-full min-w-0">{renderAttendanceAction(student, "card", index)}</div>
@@ -965,6 +967,8 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
           </div>
         </aside>}
       </div>
+
+      {user && <AbsenceFollowUpSection key={`${user.userId}-${date}`} userId={user.userId} date={date} />}
 
       {healthTooltip && tooltipChild?.healthNotes?.trim() && createPortal(
         <div
