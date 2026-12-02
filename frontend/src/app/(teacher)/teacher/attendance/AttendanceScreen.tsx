@@ -26,6 +26,7 @@ import {
 } from "@/types/attendance";
 import { ClassBatchButton } from "../_components/ClassBatchSection";
 import AbsenceFollowUpSection from "./AbsenceFollowUpSection";
+import AllergyWarningsSection from "./AllergyWarningsSection";
 
 type Filter = "All" | "Unchecked" | AttendanceStatus;
 type Filters = { search: string; status: Filter };
@@ -619,19 +620,26 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
         title="Điểm danh vào lớp"
         description="Ghi nhận trạng thái đến lớp hôm nay của trẻ thuộc lớp bạn phụ trách"
       >
-        <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-border bg-brand-subtle px-3 text-xs font-medium text-brand-text">
-          Lớp phụ trách:
-          <span className="font-bold tabular-nums">
-            {roster !== undefined ? roster.length : "—"}
+        <div className="flex max-w-full flex-wrap items-center gap-2.5 sm:max-w-xs xl:max-w-none">
+          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-border bg-brand-subtle px-3 text-xs font-medium text-brand-text">
+            Lớp phụ trách:
+            <span className="font-bold tabular-nums">
+              {roster !== undefined ? roster.length : "—"}
+            </span>
+            <span>học sinh</span>
           </span>
-          <span>học sinh</span>
-        </span>
-        <span className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground">
-          {dateLabel}
-        </span>
-        <LinkButton href="/teacher/attendance-history">
-          Lịch sử điểm danh
-        </LinkButton>
+          <span className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground">
+            {dateLabel}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <LinkButton href="/teacher/attendance-history">
+              Lịch sử điểm danh
+            </LinkButton>
+            <LinkButton href="/teacher/class-children" aria-label="Xem lưu ý và thành phần gây dị ứng của lớp">
+              Xem lưu ý của lớp
+            </LinkButton>
+          </div>
+        </div>
       </PageHeader>
 
       <section aria-label="Tình hình điểm danh hôm nay" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -655,6 +663,8 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
           </div>
         ))}
       </section>
+
+      {user && <AllergyWarningsSection key={`allergy-${user.userId}-${date}`} userId={user.userId} date={date} />}
 
       {feedback && (
         <div
