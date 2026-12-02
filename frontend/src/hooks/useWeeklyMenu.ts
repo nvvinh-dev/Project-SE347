@@ -4,9 +4,11 @@ import { apiClient, ApiError, toApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
 import type { Allergen, CreateWeeklyMenuRequest, UpdateWeeklyMenuRequest, WeeklyMenuResponse } from "@/types/menu";
 import { useApiMutation, useApiQuery } from "./useApiQuery";
+import { MY_CHILDREN_QUERY_KEY } from "./useMyChildren";
 
 export const WEEKLY_MENU_QUERY_KEY = ["weekly-menus"] as const;
-const menuKey = (userId: string | undefined, week: string) => [...WEEKLY_MENU_QUERY_KEY, userId, week];
+const menuKey = (userId: string | undefined, week: string, childId?: string) =>
+  childId ? [...WEEKLY_MENU_QUERY_KEY, userId, week, childId] : [...WEEKLY_MENU_QUERY_KEY, userId, week];
 
 function readData<T>(response: ApiResponse<T>, status: number, fallbackMessage: string) {
   if (!response.success || !response.data) {
@@ -15,22 +17,31 @@ function readData<T>(response: ApiResponse<T>, status: number, fallbackMessage: 
   return response.data;
 }
 
-export function useWeeklyMenu(weekStartDate: string) {
+/** Phụ huynh truyền thêm `childId` để mỗi ngày có `matchedAllergenCodes` (AC-MENU-05); `ready` false thì chờ biết con đang chọn rồi mới tải. */
+export function useWeeklyMenu(weekStartDate: string, childId?: string, ready = true) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   return useApiQuery<WeeklyMenuResponse | null>({
-    queryKey: menuKey(user?.userId, weekStartDate),
-    enabled: !!weekStartDate && (user?.role === "Accountant" || user?.role === "Parent"),
+    queryKey: menuKey(user?.userId, weekStartDate, childId),
+    enabled: ready && !!weekStartDate && (user?.role === "Accountant" || user?.role === "Parent"),
     retry: (count, error) => count < 1 && error.status !== 400 && error.status !== 403 && error.status !== 404,
     queryFn: async ({ signal }) => {
       try {
         const response = await apiClient.get<ApiResponse<WeeklyMenuResponse>>("/api/weekly-menus", {
-          params: { weekStartDate }, signal,
+          params: childId ? { weekStartDate, childId } : { weekStartDate }, signal,
         });
         return readData(response.data, response.status, "Không thể tải thực đơn tuần.");
       } catch (error) {
         const apiError = toApiError(error);
-        // GET theo tuần: 404 là tuần chưa lập thực đơn, không phải lỗi tải trang.
-        if (apiError.status === 404) return null;
+        if (apiError.status === 404) {
+          // Có childId thì 404 còn có thể là trẻ không còn thuộc phụ huynh: lúc đó làm mới danh sách con, không coi là tuần trống.
+          if (childId && apiError.message.includes("Không tìm thấy trẻ")) {
+            void queryClient.invalidateQueries({ queryKey: [...MY_CHILDREN_QUERY_KEY, user?.userId], exact: true });
+            throw apiError;
+          }
+          // GET theo tuần: 404 là tuần chưa lập thực đơn, không phải lỗi tải trang.
+          return null;
+        }
         throw apiError;
       }
     },
