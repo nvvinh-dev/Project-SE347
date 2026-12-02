@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import { LinkButton } from "@/components/ui/LinkButton";
 import { useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -102,12 +102,9 @@ export function AttendanceHistoryScreen() {
         title="Lịch sử điểm danh"
         description="Xem các bản ghi điểm danh của trẻ lớp mình theo một trẻ hoặc một ngày"
       >
-        <Link
-          href="/teacher/attendance"
-          className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-brand"
-        >
+        <LinkButton href="/teacher/attendance">
           Điểm danh hôm nay
-        </Link>
+        </LinkButton>
       </PageHeader>
       <section aria-label="Tra cứu lịch sử điểm danh" className="min-w-0 rounded-xl border border-border bg-card p-4 shadow-xs">
         <form onSubmit={handleSubmit(submit)} className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto_auto]">

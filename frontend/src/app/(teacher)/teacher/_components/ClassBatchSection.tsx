@@ -196,6 +196,7 @@ function ClassBatchForm({
       if (date) {
         void client.invalidateQueries({ queryKey: ["teacher-attendance", userId] });
         void client.invalidateQueries({ queryKey: ["teacher-attendance-history", userId] });
+        void client.invalidateQueries({ queryKey: ["teacher-absence-follow-ups", userId] });
       }
     } catch (failure) {
       const problem = toApiError(failure);
@@ -212,6 +213,7 @@ function ClassBatchForm({
       }
       if (sent && date && (problem.status === 409 || isUncertainWrite(problem))) {
         setNeedsRefresh((await today.refetch()).isError);
+        void client.invalidateQueries({ queryKey: ["teacher-absence-follow-ups", userId] });
       }
       if (sent && !date && isUncertainWrite(problem)) {
         setUncertain(true);
