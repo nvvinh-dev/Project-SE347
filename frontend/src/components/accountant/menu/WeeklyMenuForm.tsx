@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch, type FieldErrors } from "react-hook-form";
+import { AllergenPicker } from "@/components/accountant/menu/AllergenPicker";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField } from "@/components/ui/FormField";
 import { Textarea } from "@/components/ui/Textarea";
+import { useAllergens } from "@/hooks/useWeeklyMenu";
 import { toApiError } from "@/lib/axios";
 import {
   formatMenuDate, MENU_DAYS, MENU_MEALS, parseMenuMeals, serializeMenuMeals, shiftMenuDate,
@@ -15,19 +17,19 @@ import { cn } from "@/lib/utils";
 import type { MenuEntry, WeeklyMenuResponse } from "@/types/menu";
 
 interface MenuFormValues {
-  days: (MenuMealValues & { enabled: boolean })[];
+  days: (MenuMealValues & { enabled: boolean; allergenCodes: string[] })[];
 }
 
 function valuesFor(menu: WeeklyMenuResponse | null): MenuFormValues {
   return { days: MENU_DAYS.map((day) => {
     const entry = menu?.entries.find((item) => item.dayOfWeek === day.value);
-    return { enabled: !!entry, ...parseMenuMeals(entry?.description ?? "") };
+    return { enabled: !!entry, allergenCodes: entry?.allergenCodes ?? [], ...parseMenuMeals(entry?.description ?? "") };
   }) };
 }
 
 function entriesFor(days: MenuFormValues["days"]): MenuEntry[] {
   return days.flatMap((day, index) => day.enabled
-    ? [{ dayOfWeek: MENU_DAYS[index].value, description: serializeMenuMeals(day) }]
+    ? [{ dayOfWeek: MENU_DAYS[index].value, description: serializeMenuMeals(day), allergenCodes: day.allergenCodes }]
     : []);
 }
 
@@ -44,6 +46,7 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
     formState: { errors, isDirty, defaultValues },
   } = useForm<MenuFormValues>({ defaultValues: valuesFor(menu), shouldFocusError: false });
   const days = useWatch({ control, name: "days" });
+  const allergens = useAllergens();
   const [success, setSuccess] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
@@ -229,6 +232,9 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
                       <p className={cn("text-right text-xs tabular-nums", description.length > 1000 ? "font-medium text-danger" : "text-muted")}>
                         Tổng ba bữa: {description.length}/1000 ký tự
                       </p>
+                      <AllergenPicker query={allergens} dayLabel={day.label.toLocaleLowerCase("vi")}
+                        selectedCount={days[index].allergenCodes.length} disabled={isBusy}
+                        registration={register(`days.${index}.allergenCodes`)} />
                     </div>
                   ) : (
                     <div className="flex min-h-60 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/30 px-4 py-8 text-center lg:min-h-72">

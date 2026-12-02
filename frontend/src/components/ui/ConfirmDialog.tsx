@@ -10,6 +10,7 @@ export interface ConfirmDialogProps {
   description: ReactNode;
   confirmText?: string;
   cancelText?: string;
+  hideCancel?: boolean;
   variant?: "primary" | "destructive";
   isLoading?: boolean;
   compactHeader?: boolean;
@@ -25,6 +26,7 @@ export function ConfirmDialog({
   description,
   confirmText = "Xác nhận",
   cancelText = "Hủy bỏ",
+  hideCancel = false,
   variant = "primary",
   isLoading = false,
   compactHeader = false,
@@ -34,6 +36,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   // Giữ callback mới nhất mà không đăng ký lại sự kiện khi màn hình render.
@@ -102,10 +105,10 @@ export function ConfirmDialog({
     // Khóa cuộn trang khi dialog mở
     document.body.style.overflow = "hidden";
 
-    // Ưu tiên nút Hủy; khi đang gửi thì hộp thoại nhận focus vì các nút đã bị khóa.
+    // Ưu tiên nút Hủy nếu có; khi đang gửi thì giữ focus ở hộp thoại.
     const focusFrame = requestAnimationFrame(() => {
       if (isLoading) dialogRef.current?.focus();
-      else cancelRef.current?.focus();
+      else (hideCancel ? confirmRef.current : cancelRef.current)?.focus();
     });
 
     return () => {
@@ -114,7 +117,7 @@ export function ConfirmDialog({
       // Trả overflow về giá trị cũ thay vì "unset"
       document.body.style.overflow = previousOverflow;
     };
-  }, [isOpen, isLoading]);
+  }, [isOpen, isLoading, hideCancel]);
 
   if (!isOpen) return null;
 
@@ -180,15 +183,16 @@ export function ConfirmDialog({
         {layout === "stacked" && <div className="mt-4 text-sm text-muted">{description}</div>}
 
         <div className="mt-6 flex items-center justify-end gap-3">
-          <Button
+          {!hideCancel && <Button
             ref={cancelRef}
             variant="secondary"
             disabled={isLoading}
             onClick={handleClose}
           >
             {cancelText}
-          </Button>
+          </Button>}
           <Button
+            ref={confirmRef}
             type="button"
             variant={variant === "destructive" ? "destructive" : "primary"}
             isLoading={isLoading}

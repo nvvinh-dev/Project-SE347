@@ -16,6 +16,13 @@ public interface IHealthRepository
 
     void AddQuickHealthStatus(QuickHealthStatus quickHealthStatus);
 
+    // Các trẻ trong danh sách thuộc lớp tài khoản này phụ trách, cùng phạm vi như FindChildInHomeroomClassAsync.
+    // Trẻ ngoài phạm vi không có trong kết quả, nên Service so số lượng để biết lô có trẻ ngoài phạm vi
+    Task<IReadOnlyList<Child>> FindChildrenInHomeroomClassAsync(IReadOnlyCollection<Guid> childIds, Guid teacherUserId);
+
+    // Thêm cả lô; lưu bằng một lần SaveChangesAsync để mọi bản ghi cùng một transaction (D39 mục 21)
+    void AddQuickHealthStatuses(IReadOnlyList<QuickHealthStatus> quickHealthStatuses);
+
     // Y tế làm việc với trẻ toàn trường, không lọc theo lớp (D43 mục 2)
     Task<bool> ChildExistsAsync(Guid childId);
 
@@ -51,6 +58,22 @@ public interface IHealthRepository
 
     Task<IReadOnlyList<GrowthMeasurement>> GetGrowthMeasurementsOfChildForGuardianAsync(
         Guid childId, Guid parentUserId);
+
+    // FR-HEALTH-08: danh mục 10 dị nguyên cố định, theo sort_order (D39 mục 19)
+    Task<IReadOnlyList<Allergen>> GetAllergensAsync();
+
+    // Dị nguyên của một trẻ theo sort_order, mỗi hàm một phạm vi như lưu ý sức khỏe (D39 mục 14): Y tế trẻ
+    // toàn trường, Giáo viên trẻ lớp mình phụ trách, Phụ huynh con mình. Phạm vi và dị nguyên đọc trong cùng
+    // một câu truy vấn. null khi trẻ không tồn tại hoặc ngoài phạm vi; trẻ chưa có dị nguyên thì rỗng
+    Task<IReadOnlyList<Allergen>?> FindAllergensOfChildAsync(Guid childId);
+
+    Task<IReadOnlyList<Allergen>?> FindAllergensOfChildInHomeroomClassAsync(Guid childId, Guid teacherUserId);
+
+    Task<IReadOnlyList<Allergen>?> FindAllergensOfChildOfGuardianAsync(Guid childId, Guid parentUserId);
+
+    // Thay toàn bộ dị nguyên của trẻ bằng các mã đã qua validator (thuộc danh mục, không lặp) trong một
+    // transaction, rồi trả danh sách mới theo sort_order. null khi trẻ không tồn tại, khi đó không ghi gì
+    Task<IReadOnlyList<Allergen>?> ReplaceAllergensOfChildAsync(Guid childId, IReadOnlyCollection<string> allergenCodes);
 
     Task SaveChangesAsync();
 

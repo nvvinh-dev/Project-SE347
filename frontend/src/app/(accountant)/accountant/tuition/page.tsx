@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { SuccessToast, type ToastMessage } from "@/components/accountant/SuccessToast";
+import { BulkInvoiceModal } from "@/components/accountant/tuition/BulkInvoiceModal";
 import { InvoiceFormModal } from "@/components/accountant/tuition/InvoiceFormModal";
 import { RecordPaymentModal } from "@/components/accountant/tuition/RecordPaymentModal";
 import { TuitionFeeCard } from "@/components/accountant/tuition/TuitionFeeCard";
@@ -19,7 +20,7 @@ import { INVOICE_STATUS_LABELS, type InvoiceResponse, type InvoiceStatus } from 
 const PAGE_SIZE = 10;
 type StatusFilter = "all" | InvoiceStatus;
 // Giữ bản hóa đơn lúc mở popup: nếu tải lại không còn hóa đơn (404) thì popup vẫn hiện được lỗi.
-type Editor = { kind: "create" } | { kind: "edit" | "pay"; invoice: InvoiceResponse };
+type Editor = { kind: "create" | "bulk" } | { kind: "edit" | "pay"; invoice: InvoiceResponse };
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "Tất cả" },
@@ -76,7 +77,7 @@ export default function AccountantTuitionPage() {
   const start = (safePage - 1) * PAGE_SIZE;
   const hasCachedData = invoices.data !== undefined;
   const feeReady = !!fee.data;
-  const target = editor && editor.kind !== "create"
+  const target = editor && "invoice" in editor
     ? all.find((invoice) => invoice.id === editor.invoice.id) ?? editor.invoice
     : undefined;
 
@@ -158,6 +159,12 @@ export default function AccountantTuitionPage() {
         title="Quản lý học phí & hóa đơn"
         description="Biểu phí chung, lập hóa đơn và ghi nhận khoản phụ huynh đã nộp."
       >
+        <Button variant="outline" disabled={!feeReady} onClick={() => setEditor({ kind: "bulk" })}>
+          <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 8V5h12v12h-3M4 8h13v12H4zM10.5 11v6M7.5 14h6" />
+          </svg>
+          Lập hàng loạt
+        </Button>
         <Button disabled={!feeReady} onClick={() => setEditor({ kind: "create" })}>
           <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeWidth={1.75} d="M12 5v14M5 12h14" />
@@ -253,6 +260,9 @@ export default function AccountantTuitionPage() {
         </div>
       </section>
 
+      {editor?.kind === "bulk" && fee.data && (
+        <BulkInvoiceModal fee={fee.data} onClose={() => setEditor(null)} />
+      )}
       {editor?.kind === "create" && (
         <InvoiceFormModal fee={fee.data ?? null} onClose={() => setEditor(null)} onSuccess={showNotice} />
       )}
