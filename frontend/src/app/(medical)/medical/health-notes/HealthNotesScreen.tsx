@@ -1,20 +1,20 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { HealthProfileEditor } from "./HealthProfileEditor";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { LinkButton } from "@/components/ui/LinkButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatusMessage } from "@/components/ui/StatusMessage";
-import { Textarea } from "@/components/ui/Textarea";
 import { useSchoolChildren } from "@/hooks/useSchoolChildren";
 import { formatDateOfBirth } from "@/lib/growth-measurements";
-import { useSaveHealthNotes } from "./_lib/useSaveHealthNotes";
 
-interface NotesFormValues { healthNotes: string }
 interface DirectoryFormValues { search: string; notesFilter: string }
 
 function searchable(value: string) {
@@ -23,27 +23,18 @@ function searchable(value: string) {
 
 export function HealthNotesScreen() {
   const formId = useId();
+  const router = useRouter();
+  const [profileDirty, setProfileDirty] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const childrenQuery = useSchoolChildren();
-  const mutation = useSaveHealthNotes();
   const [childId, setChildId] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
   const [pendingChildId, setPendingChildId] = useState<string | null>(null);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [isCancelOpen, setIsCancelOpen] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const submitLock = useRef(false);
   const detailRef = useRef<HTMLElement>(null);
   const directoryRef = useRef<HTMLElement>(null);
-  const editButtonRef = useRef<HTMLButtonElement>(null);
-  const { register, control, reset, handleSubmit, setFocus, formState: { errors, isDirty } } = useForm<NotesFormValues>({
-    defaultValues: { healthNotes: "" }, mode: "onChange",
-  });
   const directory = useForm<DirectoryFormValues>({ defaultValues: { search: "", notesFilter: "all" } });
   const search = useWatch({ control: directory.control, name: "search" });
   const notesFilter = useWatch({ control: directory.control, name: "notesFilter" });
-  const rawNotes = useWatch({ control, name: "healthNotes" }) ?? "";
-  const trimmedLength = rawNotes.trim().length;
-  const isOverLimit = trimmedLength > 1000;
+  const hasUnsavedChanges = profileDirty;
   const schoolChildren = useMemo(() => childrenQuery.data ?? [], [childrenQuery.data]);
   const selectedChild = schoolChildren.find((child) => child.id === childId);
   const filteredChildren = useMemo(() => {
@@ -51,38 +42,29 @@ export function HealthNotesScreen() {
     return schoolChildren.filter((child) => (!term || searchable(child.fullName).includes(term)) &&
       (notesFilter === "with" ? Boolean(child.healthNotes?.trim()) : notesFilter === "without" ? !child.healthNotes?.trim() : true));
   }, [schoolChildren, search, notesFilter]);
-  const notesRegistration = register("healthNotes", {
-    validate: (value) => value.trim().length <= 1000 || "Lưu ý sức khỏe không được dài quá 1000 ký tự.",
-  });
 
   useEffect(() => {
-    if (!isDirty) return;
+    if (!hasUnsavedChanges) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
+  }, [hasUnsavedChanges]);
 
   function selectChild(nextId: string) {
     const child = schoolChildren.find((item) => item.id === nextId);
     if (!child) return;
+    setProfileDirty(false);
     setChildId(child.id);
-    reset({ healthNotes: child.healthNotes ?? "" });
-    mutation.reset();
-    setSuccessMessage(null);
     setPendingChildId(null);
-    setIsEditing(true);
     requestAnimationFrame(() => {
-      setFocus("healthNotes", { shouldSelect: false });
+      detailRef.current?.focus({ preventScroll: true });
       if (window.innerWidth < 1024) detailRef.current?.scrollIntoView({ block: "start" });
     });
   }
 
   function closeProfile() {
+    setProfileDirty(false);
     setChildId(null);
-    setIsEditing(false);
-    reset({ healthNotes: "" });
-    mutation.reset();
-    setSuccessMessage(null);
     setPendingChildId(null);
     requestAnimationFrame(() => {
       directoryRef.current?.focus({ preventScroll: true });
@@ -90,44 +72,13 @@ export function HealthNotesScreen() {
     });
   }
 
-  function cancelEdit() {
-    reset({ healthNotes: selectedChild?.healthNotes ?? "" });
-    mutation.reset();
-    setSuccessMessage(null);
-    setIsCancelOpen(false);
-    setIsEditing(false);
-    requestAnimationFrame(() => editButtonRef.current?.focus());
-  }
-
-  const saveNotes = async (healthNotes: string) => {
-    if (!selectedChild || !isEditing || submitLock.current || healthNotes.trim().length > 1000) return;
-    submitLock.current = true;
-    setSuccessMessage(null);
-    try {
-      const updatedChild = await mutation.mutateAsync({ childId: selectedChild.id, healthNotes });
-      reset({ healthNotes: updatedChild.healthNotes ?? "" });
-      setSuccessMessage(updatedChild.healthNotes?.trim() ? "Đã lưu lưu ý sức khỏe thành công." : "Đã xóa lưu ý sức khỏe thành công.");
-      setIsEditing(false);
-      requestAnimationFrame(() => editButtonRef.current?.focus());
-    } catch {
-      // Giữ bản nhập khi máy chủ chưa xác nhận lưu thành công.
-    } finally { submitLock.current = false; setIsDeleteOpen(false); }
-  };
-
-  const onSubmit = async (values: NotesFormValues) => {
-    if (isDirty && !isOverLimit) await saveNotes(values.healthNotes);
-  };
-
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5">
-      <PageHeader title="Lưu ý sức khỏe" description="Xem và cập nhật dị ứng, bệnh nền và những điều cần chú ý khi chăm sóc trẻ">
-        <Button variant="secondary" size="sm" className="min-h-10" disabled={childrenQuery.isFetching || mutation.isPending}
-          aria-busy={childrenQuery.isFetching} onClick={() => { void childrenQuery.refetch(); }}>
-          <svg aria-hidden="true" className={`h-4 w-4 shrink-0 ${childrenQuery.isFetching ? "animate-spin" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.55-1.3L20 8M4 16l2.35 2.3A7 7 0 0 0 17.9 17" />
-          </svg>
-          Tải lại
-        </Button>
+      <PageHeader title="Lưu ý sức khỏe" description="Ghi lưu ý sức khỏe và dị nguyên thức ăn theo thông tin phụ huynh cung cấp">
+        <LinkButton href="/medical/allergy-warnings" variant="primary" disabled={isBusy}
+          onNavigate={(event) => { if (hasUnsavedChanges) { event.preventDefault(); setPendingChildId("warnings"); } }}>
+          Cảnh báo dị ứng tuần
+        </LinkButton>
       </PageHeader>
 
       {childrenQuery.isLoading ? <StatusMessage status="loading" title="Đang tải danh sách trẻ toàn trường..." />
@@ -140,15 +91,22 @@ export function HealthNotesScreen() {
           </div>}
 
           <section aria-label="Tìm và lọc lưu ý sức khỏe" className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
-            <form onSubmit={(event) => event.preventDefault()} className="grid min-w-0 grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
-              <FormField id={`${formId}-search`} label="Tìm trẻ" className="min-w-0">
-                <Input id={`${formId}-search`} type="search" className="min-h-10" placeholder="Tìm trẻ..." {...directory.register("search")} />
+            <form onSubmit={(event) => event.preventDefault()} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
+              <FormField id={`${formId}-search`} label="Tìm trẻ" className="col-span-2 min-w-0 sm:col-span-1">
+                <Input id={`${formId}-search`} type="search" className="min-h-11" placeholder="Tìm trẻ..." {...directory.register("search")} />
               </FormField>
               <FormField id={`${formId}-filter`} label="Lưu ý" className="min-w-0">
-                <Select id={`${formId}-filter`} className="min-h-10" aria-label="Lọc lưu ý sức khỏe"
+                <Select id={`${formId}-filter`} className="min-h-11" aria-label="Lọc lưu ý sức khỏe"
                   options={[{ value: "all", label: "Tất cả" }, { value: "with", label: "Có lưu ý" }, { value: "without", label: "Chưa có" }]}
                   {...directory.register("notesFilter")} />
               </FormField>
+              <Button variant="secondary" size="sm" className="h-11 w-11 shrink-0 p-0 sm:w-auto sm:px-3" disabled={childrenQuery.isFetching || isBusy}
+                aria-label="Tải lại" title="Tải lại" aria-busy={childrenQuery.isFetching} onClick={() => { void childrenQuery.refetch(); }}>
+                <svg aria-hidden="true" className={`h-4 w-4 shrink-0 ${childrenQuery.isFetching ? "animate-spin" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.55-1.3L20 8M4 16l2.35 2.3A7 7 0 0 0 17.9 17" />
+                </svg>
+                <span className="hidden sm:inline">Tải lại</span>
+              </Button>
             </form>
           </section>
 
@@ -164,9 +122,9 @@ export function HealthNotesScreen() {
                   {filteredChildren.map((child) => <li key={child.id} className="min-w-0">
                     <Button variant="ghost" data-child-id={child.id} aria-pressed={child.id === childId}
                       aria-label={`Xem lưu ý của ${child.fullName}, sinh ngày ${formatDateOfBirth(child.dateOfBirth)}`}
-                      disabled={mutation.isPending} onClick={() => {
-                        if (child.id === childId && isEditing) { setFocus("healthNotes"); return; }
-                        if (isDirty) setPendingChildId(child.id); else selectChild(child.id);
+                      disabled={isBusy} onClick={() => {
+                        if (child.id === childId) return;
+                        if (hasUnsavedChanges) setPendingChildId(child.id); else selectChild(child.id);
                       }}
                       className={`h-full w-full min-w-0 items-start rounded-xl border p-3 text-left shadow-xs active:bg-card focus:ring-0! focus-visible:ring-2! focus-visible:ring-border-hover sm:p-4 lg:p-3 xl:p-4 ${child.id === childId ? "border-muted-light bg-border hover:border-muted-light hover:bg-border" : "border-border bg-card hover:border-border-hover hover:bg-background"}`}>
                       <span className="block w-full min-w-0 space-y-2.5">
@@ -196,74 +154,33 @@ export function HealthNotesScreen() {
                   <h2 id={`${formId}-profile-heading`} className="mt-1 break-words text-lg font-semibold text-foreground [overflow-wrap:anywhere]">{selectedChild.fullName}</h2>
                   <p className="mt-1 text-sm text-muted">Ngày sinh: {formatDateOfBirth(selectedChild.dateOfBirth)}</p>
                 </div>
-                <Button variant="ghost" size="sm" className="-mt-3 -mr-3 h-10 w-10 shrink-0 p-0" disabled={mutation.isPending}
+                <Button variant="ghost" size="sm" className="-mt-3 -mr-3 h-10 w-10 shrink-0 p-0" disabled={isBusy}
                   aria-label="Thu gọn hồ sơ lưu ý sức khỏe" title="Về danh sách trẻ"
-                  onClick={() => { if (isDirty) setPendingChildId(""); else closeProfile(); }}>
+                  onClick={() => { if (hasUnsavedChanges) setPendingChildId(""); else closeProfile(); }}>
                   <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="m6 6 12 12M6 18 18 6" /></svg>
                 </Button>
               </div>
 
-              <div className="space-y-4 p-4 sm:p-5">
-                {successMessage && <p role="status" className="rounded-lg border border-success-border bg-success-bg p-3 text-sm text-success">{successMessage}</p>}
-                {!isEditing && <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-foreground">Lưu ý sức khỏe</h3>
-                  {selectedChild.healthNotes?.trim() ? <div className="flex items-start gap-3 rounded-xl border border-warning-border bg-warning-bg/90 p-4">
-                    <svg aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 4h.01M10.3 3.9 2.6 17.2A2 2 0 004.3 20h15.4a2 2 0 001.7-2.8L13.7 3.9a2 2 0 00-3.4 0z" />
-                    </svg>
-                    <p data-testid="saved-health-notes" className="min-w-0 select-text whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">{selectedChild.healthNotes}</p>
-                  </div>
-                    : <p data-testid="saved-health-notes" className="rounded-xl border border-border bg-background p-4 text-sm leading-relaxed text-muted">Hồ sơ của trẻ hiện chưa có lưu ý sức khỏe.</p>}
-                </div>}
-
-                {!isEditing && <div className="flex justify-end">
-                  <Button ref={editButtonRef} size="sm" className="min-h-10" onClick={() => {
-                    reset({ healthNotes: selectedChild.healthNotes ?? "" });
-                    mutation.reset(); setSuccessMessage(null); setIsEditing(true);
-                    requestAnimationFrame(() => setFocus("healthNotes"));
-                  }}>{selectedChild.healthNotes?.trim() ? "Chỉnh sửa lưu ý" : "+ Thêm lưu ý"}</Button>
-                </div>}
-
-                {isEditing && <form noValidate className="space-y-3" onSubmit={(event) => { void handleSubmit(onSubmit)(event); }}>
-                  <FormField id={`${formId}-health-notes`} label="Lưu ý sức khỏe" error={errors.healthNotes?.message}>
-                    <Textarea id={`${formId}-health-notes`} rows={7} className="min-h-40 resize-y leading-relaxed" placeholder="Nhập lưu ý sức khỏe cần thiết khi chăm sóc trẻ..."
-                      {...notesRegistration} disabled={mutation.isPending} error={errors.healthNotes?.message} aria-invalid={Boolean(errors.healthNotes)}
-                      aria-describedby={`${formId}-notes-count`} onChange={(event) => {
-                        void notesRegistration.onChange(event); mutation.reset(); setSuccessMessage(null);
-                      }} />
-                  </FormField>
-                  <p id={`${formId}-notes-count`} aria-live="polite" className={`text-right text-xs ${isOverLimit ? "font-semibold text-danger" : "text-muted"}`}>
-                    {trimmedLength} / 1000 ký tự
-                  </p>
-                  {mutation.isPending && <p role="status" className="rounded-lg bg-brand-subtle p-3 text-sm text-brand-text">Đang lưu lưu ý sức khỏe...</p>}
-                  {mutation.isError && <div role="alert" className="space-y-1 rounded-lg border border-danger-border bg-danger-bg p-3 text-sm text-danger">
-                    <p className="font-semibold">Chưa thể lưu lưu ý sức khỏe</p>
-                    <p className="break-words [overflow-wrap:anywhere]">{mutation.error.message}</p>
-                    <p className="text-xs">Nội dung vừa nhập được giữ nguyên. Kiểm tra lại trước khi lưu tiếp.</p>
-                  </div>}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                    {selectedChild.healthNotes?.trim() && <Button variant="secondary" className="min-h-10 border-danger-border bg-danger-bg text-danger hover:bg-danger-bg"
-                      disabled={mutation.isPending} onClick={() => setIsDeleteOpen(true)}>Xóa lưu ý</Button>}
-                    <div className="ml-auto flex w-full flex-wrap gap-2 sm:w-auto">
-                      <Button variant="secondary" className="min-h-10 flex-1 sm:flex-none" disabled={mutation.isPending}
-                        onClick={() => { if (isDirty) setIsCancelOpen(true); else cancelEdit(); }}>Hủy</Button>
-                      <Button type="submit" className="min-h-10 flex-1 sm:flex-none" isLoading={mutation.isPending} disabled={!isDirty || isOverLimit}>Lưu lưu ý</Button>
-                    </div>
-                  </div>
-                </form>}
+              <div className="p-4 sm:p-5">
+                <HealthProfileEditor key={selectedChild.id} child={selectedChild} notesReadFailed={childrenQuery.isError}
+                  reloadChild={async () => {
+                    const result = await childrenQuery.refetch();
+                    return result.isSuccess ? result.data.find((item) => item.id === selectedChild.id) : undefined;
+                  }}
+                  onDirtyChange={setProfileDirty} onBusyChange={setIsBusy} />
               </div>
             </section>}
           </div>
         </>}
 
-      <ConfirmDialog isOpen={isDeleteOpen} title="Xóa lưu ý sức khỏe?" layout="stacked" compactHeader variant="destructive"
-        description={`Lưu ý sức khỏe của ${selectedChild?.fullName ?? "trẻ"} sẽ được xóa sau khi xác nhận.`}
-        confirmText="Xóa lưu ý" cancelText="Hủy" isLoading={mutation.isPending}
-        onClose={() => setIsDeleteOpen(false)} onConfirm={() => { void saveNotes(""); }} />
-      <ConfirmDialog isOpen={pendingChildId !== null || isCancelOpen} title="Bỏ thay đổi chưa lưu?" layout="stacked" compactHeader
-        description="Nội dung lưu ý sức khỏe vừa nhập chưa được lưu. Bỏ thay đổi sẽ làm mất nội dung vừa nhập."
-        confirmText="Bỏ thay đổi" cancelText="Tiếp tục sửa" onClose={() => { setPendingChildId(null); setIsCancelOpen(false); }}
-        onConfirm={() => { if (isCancelOpen) cancelEdit(); else if (pendingChildId === "") closeProfile(); else if (pendingChildId) selectChild(pendingChildId); }} />
+      <ConfirmDialog isOpen={pendingChildId !== null} title="Bỏ thay đổi chưa lưu?" layout="stacked" compactHeader
+        description="Lưu ý sức khỏe hoặc lựa chọn dị nguyên chưa được lưu. Bỏ thay đổi sẽ làm mất phần vừa nhập."
+        confirmText="Bỏ thay đổi" cancelText="Tiếp tục sửa" onClose={() => setPendingChildId(null)}
+        onConfirm={() => {
+          if (pendingChildId === "warnings") { setProfileDirty(false); setPendingChildId(null); router.push("/medical/allergy-warnings"); }
+          else if (pendingChildId === "") closeProfile();
+          else if (pendingChildId) selectChild(pendingChildId);
+        }} />
     </div>
   );
 }
