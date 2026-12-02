@@ -81,13 +81,14 @@ export function AllergyWarningsScreen() {
         {MENU_DAYS.map((day) => {
           const date = shiftMenuDate(week, day.value - 1);
           const entry = query.data.find((item) => item.date === date);
+          if (!entry) return null;
           return <section key={date} aria-label={`${day.label} ${formatMenuDate(date)}`} className="min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-foreground">{day.label} · {formatMenuDate(date)}</h2>
-              {entry && entry.children.length > 0 && <p className="text-xs text-muted">{entry.children.length} trẻ có cảnh báo</p>}
+              {entry.children.length > 0 && <p className="text-xs text-muted">{entry.children.length} trẻ có cảnh báo</p>}
             </div>
-            {!entry || entry.children.length === 0 ? <p className="rounded-lg bg-background px-3 py-2 text-sm text-muted">
-              {entry ? "Không có cảnh báo dị ứng trong ngày." : "Chưa có thực đơn cho ngày này."}
+            {entry.children.length === 0 ? <p className="rounded-lg bg-background px-3 py-2 text-sm text-muted">
+              Không có cảnh báo dị ứng trong ngày.
             </p>
               : <ul className={`grid min-w-0 gap-3 ${entry.children.length > 1 ? "md:grid-cols-2" : ""}`}>
                 {entry.children.map((child) => <li key={child.childId} className={`min-w-0 space-y-2 rounded-xl border p-3 sm:p-4 ${child.isAcknowledged || date > today ? "border-border bg-background/30" : "border-danger-border bg-danger-bg"}`}>
