@@ -180,10 +180,7 @@ export function ClassCard({
           {(isUnderMinCapacity || isAtMaxCapacity) && (
             <div className="mt-2 space-y-1.5">
               {isUnderMinCapacity && (
-                <div
-                  role="status"
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] font-medium text-amber-900 flex items-center gap-1.5"
-                >
+                <div className="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-[11px] font-medium text-amber-900 flex items-center gap-1.5">
                   <span aria-hidden="true">⚠️</span>
                   <span>
                     Dưới sĩ số tối thiểu (hiện có {displayChildCount}/{classInfo.minCapacity} trẻ)
@@ -192,10 +189,7 @@ export function ClassCard({
               )}
 
               {isAtMaxCapacity && (
-                <div
-                  role="status"
-                  className="px-2.5 py-1.5 rounded-xl bg-danger-bg border border-danger-border text-[11px] font-medium text-danger flex items-center gap-1.5"
-                >
+                <div className="px-2.5 py-1.5 rounded-xl bg-danger-bg border border-danger-border text-[11px] font-medium text-danger flex items-center gap-1.5">
                   <span aria-hidden="true">🚫</span>
                   <span>
                     Đã đủ sĩ số tối đa ({displayChildCount}/{classInfo.maxCapacity} trẻ)

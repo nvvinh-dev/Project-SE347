@@ -19,6 +19,13 @@ interface ClassPlacementTableProps {
   currentPage: number;
   onPageChange: (page: number) => void;
   onOpenAssignModal: (placement: ClassPlacementResponse) => void;
+  selectedChildIds: string[];
+  onToggleChildSelection: (childId: string) => void;
+  onSetPageSelection: (childIds: string[], checked: boolean) => void;
+  onSelectChildIds: (childIds: string[]) => void;
+  onClearSelection: () => void;
+  onOpenBatchAssignModal: () => void;
+  maxBatchSize?: number;
   isLoading?: boolean;
   isError?: boolean;
   error?: unknown;
@@ -35,12 +42,20 @@ export function ClassPlacementTable({
   currentPage,
   onPageChange,
   onOpenAssignModal,
+  selectedChildIds,
+  onToggleChildSelection,
+  onSetPageSelection,
+  onSelectChildIds,
+  onClearSelection,
+  onOpenBatchAssignModal,
+  maxBatchSize = 50,
   isLoading = false,
   isError = false,
   error,
   onRetry,
 }: ClassPlacementTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
 
   // Đếm số lượng trẻ theo từng phân loại lớp (hỗ trợ classId và fallback tên lớp)
   const counts = useMemo(() => {
@@ -111,6 +126,78 @@ export function ClassPlacementTable({
     const start = (safePage - 1) * ITEMS_PER_PAGE;
     return filteredPlacements.slice(start, start + ITEMS_PER_PAGE);
   }, [filteredPlacements, safePage]);
+
+  const selectedChildIdSet = useMemo(() => new Set(selectedChildIds), [selectedChildIds]);
+
+  const filteredUnassignedIds = useMemo(
+    () => filteredPlacements.filter((p) => p.classId === null).map((p) => p.childId),
+    [filteredPlacements]
+  );
+
+  const selectableOnPageIds = useMemo(
+    () => paginatedPlacements.filter((p) => p.classId === null).map((p) => p.childId),
+    [paginatedPlacements]
+  );
+
+  const selectedOnPageCount = useMemo(
+    () => selectableOnPageIds.filter((id) => selectedChildIdSet.has(id)).length,
+    [selectableOnPageIds, selectedChildIdSet]
+  );
+
+  const isAllPageSelected =
+    selectableOnPageIds.length > 0 && selectedOnPageCount === selectableOnPageIds.length;
+  const isSomePageSelected =
+    selectedOnPageCount > 0 && selectedOnPageCount < selectableOnPageIds.length;
+
+  const handleHeaderCheckboxToggle = () => {
+    if (selectableOnPageIds.length === 0) return;
+
+    if (isAllPageSelected) {
+      setSelectionNotice(null);
+      onSetPageSelection(selectableOnPageIds, false);
+      return;
+    }
+
+    const toAdd = selectableOnPageIds.filter((id) => !selectedChildIdSet.has(id));
+    if (selectedChildIds.length + toAdd.length > maxBatchSize) {
+      const remainingSlots = Math.max(0, maxBatchSize - selectedChildIds.length);
+      if (remainingSlots > 0) {
+        onSetPageSelection(toAdd.slice(0, remainingSlots), true);
+      }
+      setSelectionNotice(`Mỗi lần xếp lớp tối đa ${maxBatchSize} trẻ.`);
+      return;
+    }
+
+    setSelectionNotice(null);
+    onSetPageSelection(selectableOnPageIds, true);
+  };
+
+  const handleRowCheckboxToggle = (childId: string) => {
+    if (selectedChildIdSet.has(childId)) {
+      setSelectionNotice(null);
+      onToggleChildSelection(childId);
+      return;
+    }
+
+    if (selectedChildIds.length >= maxBatchSize) {
+      setSelectionNotice(`Mỗi lần xếp lớp tối đa ${maxBatchSize} trẻ.`);
+      return;
+    }
+
+    setSelectionNotice(null);
+    onToggleChildSelection(childId);
+  };
+
+  const handleSelectAllFilteredUnassigned = () => {
+    if (filteredUnassignedIds.length === 0) return;
+    if (filteredUnassignedIds.length > maxBatchSize) {
+      onSelectChildIds(filteredUnassignedIds.slice(0, maxBatchSize));
+      setSelectionNotice(`Đã chọn ${maxBatchSize} trẻ đầu tiên theo giới hạn mỗi lần xếp.`);
+      return;
+    }
+    setSelectionNotice(null);
+    onSelectChildIds(filteredUnassignedIds);
+  };
 
   // Danh sách các tab bộ lọc
   const filterTabs = useMemo(() => {
@@ -215,11 +302,82 @@ export function ClassPlacementTable({
         </div>
       </div>
 
+      {/* Thanh thao tác xếp lớp hàng loạt (AC-CLASS-13, D39 mục 21) */}
+      {(selectedChildIds.length > 0 || selectionNotice) && (
+        <div className="p-3.5 sm:px-4 rounded-2xl bg-brand-subtle/50 border border-brand/25 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2.5 py-0.5 rounded-full bg-brand text-white text-xs font-bold">
+                Đã chọn {selectedChildIds.length}/{maxBatchSize} trẻ
+              </span>
+              <span className="text-xs font-medium text-foreground">
+                Sẵn sàng xếp cùng lúc vào một lớp đang hoạt động
+              </span>
+            </div>
+            {selectionNotice && selectedChildIds.length >= maxBatchSize && (
+              <p role="alert" className="text-[11px] font-semibold text-amber-800">
+                ⚠️ {selectionNotice}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {filteredUnassignedIds.length > selectableOnPageIds.length &&
+              filteredUnassignedIds.length <= maxBatchSize &&
+              selectedChildIds.length < filteredUnassignedIds.length && (
+                <button
+                  type="button"
+                  onClick={handleSelectAllFilteredUnassigned}
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold bg-card hover:bg-brand-subtle text-brand border border-border transition-all cursor-pointer"
+                >
+                  Chọn cả {filteredUnassignedIds.length} trẻ chờ xếp
+                </button>
+              )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectionNotice(null);
+                onClearSelection();
+              }}
+              className="px-3 py-1.5 rounded-full text-xs font-semibold bg-card hover:bg-black/5 text-muted hover:text-foreground border border-border transition-all cursor-pointer"
+            >
+              Bỏ chọn
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenBatchAssignModal}
+              disabled={selectedChildIds.length === 0 || classes.length === 0}
+              className="px-4 py-1.5 rounded-full text-xs font-bold bg-brand hover:bg-brand-hover text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
+            >
+              Xếp vào lớp ({selectedChildIds.length})
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Bảng Dữ liệu Trẻ */}
       <div className="overflow-x-auto rounded-2xl border border-[#ECEDEC]">
         <table className="w-full text-left text-xs">
           <thead className="bg-[#FAFBF7] border-b border-[#ECEDEC] text-muted uppercase font-bold tracking-wider">
             <tr>
+              <th className="py-3 px-3 sm:px-4 w-10 text-center">
+                <input
+                  type="checkbox"
+                  ref={(el) => {
+                    if (el) {
+                      el.indeterminate = isSomePageSelected;
+                    }
+                  }}
+                  checked={isAllPageSelected}
+                  disabled={selectableOnPageIds.length === 0 || isLoading}
+                  onChange={handleHeaderCheckboxToggle}
+                  aria-label="Chọn tất cả trẻ chưa xếp lớp trên trang hiện tại"
+                  title="Chọn tất cả trẻ chưa xếp lớp trên trang này"
+                  className="w-4 h-4 rounded border-border text-brand focus:ring-brand disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed align-middle"
+                />
+              </th>
               <th className="py-3 px-4 whitespace-nowrap">Họ và tên trẻ</th>
               <th className="py-3 px-4 whitespace-nowrap">Ngày sinh & Độ tuổi</th>
               <th className="py-3 px-4 text-center whitespace-nowrap">Lớp hiện tại</th>
@@ -231,6 +389,9 @@ export function ClassPlacementTable({
               // Khung xương hiển thị khi đang tải
               Array.from({ length: 5 }).map((_, idx) => (
                 <tr key={idx} className="animate-pulse">
+                  <td className="py-4 px-3 sm:px-4 text-center">
+                    <div className="w-4 h-4 rounded bg-black/5 mx-auto" />
+                  </td>
                   <td className="py-4 px-4">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-black/5 shrink-0" />
@@ -251,7 +412,7 @@ export function ClassPlacementTable({
             ) : isError ? (
               // Trạng thái lỗi tải dữ liệu (AC-NFR-04)
               <tr>
-                <td colSpan={4} className="py-12 text-center">
+                <td colSpan={5} className="py-12 text-center">
                   <div className="p-4 rounded-2xl bg-danger-bg border border-danger-border text-danger text-xs font-medium inline-block max-w-lg">
                     <p className="font-bold">Không thể tải danh sách trẻ</p>
                     <p className="mt-1">{toApiError(error).message}</p>
@@ -288,8 +449,37 @@ export function ClassPlacementTable({
                   ? `${theme.badgeBg} ${theme.badgeText} border ${theme.badgeBorder}`
                   : "bg-amber-50 text-amber-800 border border-amber-200/80";
 
+                const isUnassigned = child.classId === null;
+                const isChecked = isUnassigned && selectedChildIdSet.has(child.childId);
+
                 return (
-                  <tr key={child.childId} className="hover:bg-[#F8F8F9]/80 transition-colors">
+                  <tr
+                    key={child.childId}
+                    className={`transition-colors ${
+                      isChecked ? "bg-brand-subtle/25 hover:bg-brand-subtle/35" : "hover:bg-[#F8F8F9]/80"
+                    }`}
+                  >
+                    {/* Cột 0: Checkbox chọn trẻ chưa xếp lớp (AC-CLASS-13) */}
+                    <td className="py-3.5 px-3 sm:px-4 text-center">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={!isUnassigned}
+                        onChange={() => handleRowCheckboxToggle(child.childId)}
+                        aria-label={
+                          isUnassigned
+                            ? `Chọn bé ${child.fullName} để xếp lớp`
+                            : `Bé ${child.fullName} đã được xếp lớp`
+                        }
+                        title={
+                          isUnassigned
+                            ? `Chọn bé ${child.fullName}`
+                            : "Chỉ chọn trẻ chưa xếp lớp để xếp hàng loạt"
+                        }
+                        className="w-4 h-4 rounded border-border text-brand focus:ring-brand disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed align-middle"
+                      />
+                    </td>
+
                     {/* Cột 1: Họ và tên trẻ (kèm Avatar ký tự đầu) */}
                     <td className="py-3.5 px-4 font-bold text-foreground text-sm">
                       <div className="flex items-center gap-3">
@@ -344,7 +534,7 @@ export function ClassPlacementTable({
             ) : (
               // Trạng thái danh sách rỗng (AC-NFR-04)
               <tr>
-                <td colSpan={4} className="py-12 text-center text-muted">
+                <td colSpan={5} className="py-12 text-center text-muted">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <span className="text-2xl">🌱</span>
                     <span className="text-xs font-medium">

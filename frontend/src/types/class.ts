@@ -65,6 +65,15 @@ export interface AssignClassRequest {
 }
 
 /**
+ * Body xếp nhiều trẻ vào cùng một lớp (PUT /api/class-placements/batch)
+ * [property: JsonRequired] cả hai trường: tối đa 50 trẻ mỗi lần gửi (D39 mục 21)
+ */
+export interface BatchAssignClassRequest {
+  classId: string;
+  childIds: string[];
+}
+
+/**
  * Body phân công hoặc gỡ giáo viên chủ nhiệm (PUT /api/classes/{id}/homeroom-teacher)
  * [property: JsonRequired] Guid? TeacherUserId: Bắt buộc gửi key teacherUserId (null để gỡ GVCN)
  */

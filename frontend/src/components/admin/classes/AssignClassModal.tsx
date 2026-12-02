@@ -24,6 +24,10 @@ function toClassId(selection: string): string | null {
   return selection === "__REMOVE__" || selection === "" ? null : selection;
 }
 
+function isClassFull(cls: ClassResponse): boolean {
+  return cls.maxCapacity !== null && cls.childCount >= cls.maxCapacity;
+}
+
 export function AssignClassModal({
   placement,
   classes,
@@ -71,6 +75,12 @@ export function AssignClassModal({
 
   const targetClassId = toClassId(selectedSelection);
   const isNoChange = targetClassId === currentClassId;
+  const selectedTargetClass =
+    targetClassId !== null && targetClassId !== currentClassId
+      ? (classes.find((c) => c.id === targetClassId) ?? null)
+      : null;
+  const isSelectedTargetFull =
+    selectedTargetClass !== null && isClassFull(selectedTargetClass);
 
   const onSubmit = async (values: AssignClassFormValues) => {
     setServerError(null);
@@ -194,8 +204,7 @@ export function AssignClassModal({
                   const isSelected = targetClassId === cls.id;
                   const isCurrent = placement.classId === cls.id;
                   const fits = fitsAgeRange(ageInMonths, cls.minAgeMonths, cls.maxAgeMonths);
-                  const isFull =
-                    cls.maxCapacity !== null && !isCurrent && cls.childCount >= cls.maxCapacity;
+                  const isFull = !isCurrent && isClassFull(cls);
                   const isUnderMin =
                     cls.minCapacity !== null && cls.childCount < cls.minCapacity;
 
@@ -333,27 +342,15 @@ export function AssignClassModal({
             )}
 
           {/* Gợi ý nếu chọn lớp đã đủ sĩ số tối đa */}
-          {targetClassId !== null &&
-            targetClassId !== placement.classId &&
-            (() => {
-              const selectedTargetClass = classes.find((c) => c.id === targetClassId);
-              if (
-                !selectedTargetClass ||
-                selectedTargetClass.maxCapacity === null ||
-                selectedTargetClass.childCount < selectedTargetClass.maxCapacity
-              ) {
-                return null;
-              }
-              return (
-                <div className="p-3 rounded-xl bg-danger-bg border border-danger-border text-[11px] text-danger flex items-start gap-2">
-                  <span className="shrink-0 mt-0.5">🚫</span>
-                  <div className="leading-relaxed">
-                    Lưu ý: Lớp <strong>{selectedTargetClass.name}</strong> hiện đã đạt sĩ số tối đa (
-                    {selectedTargetClass.childCount}/{selectedTargetClass.maxCapacity} trẻ).
-                  </div>
-                </div>
-              );
-            })()}
+          {isSelectedTargetFull && selectedTargetClass && (
+            <div className="p-3 rounded-xl bg-danger-bg border border-danger-border text-[11px] text-danger flex items-start gap-2">
+              <span className="shrink-0 mt-0.5">🚫</span>
+              <div className="leading-relaxed">
+                Lưu ý: Lớp <strong>{selectedTargetClass.name}</strong> hiện đã đạt sĩ số tối đa (
+                {selectedTargetClass.childCount}/{selectedTargetClass.maxCapacity} trẻ).
+              </div>
+            </div>
+          )}
 
           {/* Thông báo lỗi từ server */}
           {serverError && (
@@ -383,11 +380,10 @@ export function AssignClassModal({
                 isNoChange ||
                 (placement.classId === null && targetClassId === null)
               }
-              className={`px-5 py-2 rounded-full text-xs font-bold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 ${
-                isRemoving
+              className={`px-5 py-2 rounded-full text-xs font-bold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 ${isRemoving
                   ? "bg-danger hover:bg-danger-hover"
                   : "bg-brand hover:bg-brand-hover"
-              }`}
+                }`}
             >
               {assignMutation.isPending ? (
                 <>

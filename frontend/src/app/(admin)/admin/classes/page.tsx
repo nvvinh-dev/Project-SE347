@@ -8,6 +8,7 @@ import { ClassPlacementTable } from "@/components/admin/classes/ClassPlacementTa
 import { AssignHomeroomTeacherModal } from "@/components/admin/classes/AssignHomeroomTeacherModal";
 import { AssignAssistantTeachersModal } from "@/components/admin/classes/AssignAssistantTeachersModal";
 import { AssignClassModal } from "@/components/admin/classes/AssignClassModal";
+import { BatchAssignClassModal } from "@/components/admin/classes/BatchAssignClassModal";
 import { SaveClassModal } from "@/components/admin/classes/SaveClassModal";
 import {
   useGradeLevels,
@@ -83,6 +84,8 @@ export default function AdminClassesPage() {
   const [removingTeacherClassId, setRemovingTeacherClassId] = useState<string | null>(null);
   const [removeTeacherError, setRemoveTeacherError] = useState<string | null>(null);
   const [assigningChild, setAssigningChild] = useState<ClassPlacementResponse | null>(null);
+  const [selectedBatchChildIds, setSelectedBatchChildIds] = useState<string[]>([]);
+  const [isBatchAssignModalOpen, setIsBatchAssignModalOpen] = useState<boolean>(false);
 
   // Lấy dữ liệu lớp mới nhất tương ứng với ID đang mở modal
   const editingClass = useMemo(
@@ -143,6 +146,67 @@ export default function AdminClassesPage() {
       unassigned: unassignedChildren,
     };
   }, [placements]);
+
+  // Chỉ giữ lại các id trẻ còn hợp lệ và đang chưa xếp lớp (AC-CLASS-13: lỗi 400/409 giữ nguyên selection)
+  const unassignedPlacementById = useMemo(() => {
+    const map = new Map<string, ClassPlacementResponse>();
+    for (const p of placements) {
+      if (p.classId === null) {
+        map.set(p.childId, p);
+      }
+    }
+    return map;
+  }, [placements]);
+
+  const selectedBatchChildren = useMemo(
+    () =>
+      selectedBatchChildIds
+        .map((id) => unassignedPlacementById.get(id))
+        .filter((item): item is ClassPlacementResponse => item !== undefined),
+    [selectedBatchChildIds, unassignedPlacementById]
+  );
+
+  const effectiveSelectedChildIds = useMemo(
+    () => selectedBatchChildren.map((c) => c.childId),
+    [selectedBatchChildren]
+  );
+
+  const handleToggleBatchChild = useCallback((childId: string) => {
+    setSelectedBatchChildIds((prev) => {
+      if (prev.includes(childId)) {
+        return prev.filter((id) => id !== childId);
+      }
+      if (prev.length >= 50) return prev;
+      return [...prev, childId];
+    });
+  }, []);
+
+  const handleSetPageBatchSelection = useCallback((childIds: string[], checked: boolean) => {
+    setSelectedBatchChildIds((prev) => {
+      const targetSet = new Set(childIds);
+      if (!checked) {
+        return prev.filter((id) => !targetSet.has(id));
+      }
+      const next = [...prev];
+      for (const id of childIds) {
+        if (!next.includes(id) && next.length < 50) {
+          next.push(id);
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const handleRemoveChildFromBatch = useCallback(
+    (childId: string) => {
+      const nextCount = effectiveSelectedChildIds.filter((id) => id !== childId).length;
+      setSelectedBatchChildIds((prev) => prev.filter((id) => id !== childId));
+      if (nextCount === 0) {
+        setIsBatchAssignModalOpen(false);
+      }
+    },
+    [effectiveSelectedChildIds]
+  );
 
   // Nhóm các lớp đang hoạt động theo 3 khối cố định (giữ thứ tự sort_order từ backend)
   const studentCountByClassId = useMemo(() => {
@@ -466,7 +530,7 @@ export default function AdminClassesPage() {
         )}
       </div>
 
-      {/* 3. Bảng danh sách trẻ cần xếp lớp (D45, AC-CLASS-04) */}
+      {/* 3. Bảng danh sách trẻ cần xếp lớp (D45, AC-CLASS-04, AC-CLASS-13) */}
       <ClassPlacementTable
         placements={placements}
         classes={classes}
@@ -478,6 +542,12 @@ export default function AdminClassesPage() {
         currentPage={currentPage}
         onPageChange={setCurrentPage}
         onOpenAssignModal={(child) => setAssigningChild(child)}
+        selectedChildIds={effectiveSelectedChildIds}
+        onToggleChildSelection={handleToggleBatchChild}
+        onSetPageSelection={handleSetPageBatchSelection}
+        onSelectChildIds={(ids) => setSelectedBatchChildIds(ids.slice(0, 50))}
+        onClearSelection={() => setSelectedBatchChildIds([])}
+        onOpenBatchAssignModal={() => setIsBatchAssignModalOpen(true)}
         isLoading={isLoadingPlacements}
         isError={isErrorPlacements}
         error={errorPlacements}
@@ -514,6 +584,19 @@ export default function AdminClassesPage() {
           classes={classes}
           isOpen={assigningChild !== null}
           onClose={() => setAssigningChild(null)}
+          onSuccess={showToast}
+        />
+      )}
+
+      {/* 6b. Modal Xếp nhiều trẻ vào một lớp hàng loạt (AC-CLASS-13, D39 mục 21) */}
+      {isBatchAssignModalOpen && selectedBatchChildren.length > 0 && (
+        <BatchAssignClassModal
+          selectedChildren={selectedBatchChildren}
+          classes={classes}
+          isOpen
+          onRemoveChild={handleRemoveChildFromBatch}
+          onClearSelection={() => setSelectedBatchChildIds([])}
+          onClose={() => setIsBatchAssignModalOpen(false)}
           onSuccess={showToast}
         />
       )}
