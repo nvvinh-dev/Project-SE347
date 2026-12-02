@@ -380,10 +380,11 @@ export function AssignClassModal({
                 isNoChange ||
                 (placement.classId === null && targetClassId === null)
               }
-              className={`px-5 py-2 rounded-full text-xs font-bold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 ${isRemoving
+              className={`px-5 py-2 rounded-full text-xs font-bold text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 ${
+                isRemoving
                   ? "bg-danger hover:bg-danger-hover"
                   : "bg-brand hover:bg-brand-hover"
-                }`}
+              }`}
             >
               {assignMutation.isPending ? (
                 <>

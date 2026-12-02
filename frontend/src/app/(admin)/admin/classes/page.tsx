@@ -22,6 +22,8 @@ import { getGradeLevelTheme } from "@/lib/classAge";
 import { toApiError } from "@/lib/axios";
 import type { ClassPlacementResponse, ClassResponse } from "@/types/class";
 
+const MAX_BATCH_ASSIGN = 50;
+
 type SaveModalState =
   | { mode: "create"; defaultGradeLevelId?: number }
   | { mode: "edit"; classId: string }
@@ -171,31 +173,40 @@ export default function AdminClassesPage() {
     [selectedBatchChildren]
   );
 
-  const handleToggleBatchChild = useCallback((childId: string) => {
-    setSelectedBatchChildIds((prev) => {
-      if (prev.includes(childId)) {
-        return prev.filter((id) => id !== childId);
-      }
-      if (prev.length >= 50) return prev;
-      return [...prev, childId];
-    });
-  }, []);
-
-  const handleSetPageBatchSelection = useCallback((childIds: string[], checked: boolean) => {
-    setSelectedBatchChildIds((prev) => {
-      const targetSet = new Set(childIds);
-      if (!checked) {
-        return prev.filter((id) => !targetSet.has(id));
-      }
-      const next = [...prev];
-      for (const id of childIds) {
-        if (!next.includes(id) && next.length < 50) {
-          next.push(id);
+  const handleToggleBatchChild = useCallback(
+    (childId: string) => {
+      setSelectedBatchChildIds((prev) => {
+        // Lọc bỏ id của trẻ đã được xếp bằng thao tác khác trước khi đếm giới hạn lô
+        const activePrev = prev.filter((id) => unassignedPlacementById.has(id));
+        if (activePrev.includes(childId)) {
+          return activePrev.filter((id) => id !== childId);
         }
-      }
-      return next;
-    });
-  }, []);
+        if (activePrev.length >= MAX_BATCH_ASSIGN) return activePrev;
+        return [...activePrev, childId];
+      });
+    },
+    [unassignedPlacementById]
+  );
+
+  const handleSetPageBatchSelection = useCallback(
+    (childIds: string[], checked: boolean) => {
+      setSelectedBatchChildIds((prev) => {
+        const activePrev = prev.filter((id) => unassignedPlacementById.has(id));
+        const targetSet = new Set(childIds);
+        if (!checked) {
+          return activePrev.filter((id) => !targetSet.has(id));
+        }
+        const next = [...activePrev];
+        for (const id of childIds) {
+          if (!next.includes(id) && next.length < MAX_BATCH_ASSIGN) {
+            next.push(id);
+          }
+        }
+        return next;
+      });
+    },
+    [unassignedPlacementById]
+  );
 
   const handleRemoveChildFromBatch = useCallback(
     (childId: string) => {
@@ -545,9 +556,10 @@ export default function AdminClassesPage() {
         selectedChildIds={effectiveSelectedChildIds}
         onToggleChildSelection={handleToggleBatchChild}
         onSetPageSelection={handleSetPageBatchSelection}
-        onSelectChildIds={(ids) => setSelectedBatchChildIds(ids.slice(0, 50))}
+        onSelectChildIds={(ids) => setSelectedBatchChildIds(ids.slice(0, MAX_BATCH_ASSIGN))}
         onClearSelection={() => setSelectedBatchChildIds([])}
         onOpenBatchAssignModal={() => setIsBatchAssignModalOpen(true)}
+        maxBatchSize={MAX_BATCH_ASSIGN}
         isLoading={isLoadingPlacements}
         isError={isErrorPlacements}
         error={errorPlacements}
@@ -593,11 +605,18 @@ export default function AdminClassesPage() {
         <BatchAssignClassModal
           selectedChildren={selectedBatchChildren}
           classes={classes}
+          maxBatchSize={MAX_BATCH_ASSIGN}
           isOpen
           onRemoveChild={handleRemoveChildFromBatch}
           onClearSelection={() => setSelectedBatchChildIds([])}
           onClose={() => setIsBatchAssignModalOpen(false)}
-          onSuccess={showToast}
+          onSuccess={(message) => {
+            showToast(message);
+            // Thanh thao tác chứa nút mở modal vừa biến mất nên đưa focus về tiêu đề bảng danh sách trẻ
+            requestAnimationFrame(() => {
+              document.getElementById("class-placement-table-heading")?.focus();
+            });
+          }}
         />
       )}
 

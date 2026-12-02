@@ -236,7 +236,13 @@ export function ClassPlacementTable({
       {/* Tiêu đề danh sách và các bộ lọc */}
       <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 border-b border-[#F3F4F3] pb-4 min-w-0 max-w-full">
         <div className="shrink-0 whitespace-nowrap">
-          <h3 className="text-base font-bold text-foreground">Danh sách trẻ</h3>
+          <h3
+            id="class-placement-table-heading"
+            tabIndex={-1}
+            className="inline-block rounded-lg text-base font-bold text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            Danh sách trẻ
+          </h3>
         </div>
 
         {/* Ô tìm kiếm và các tab bộ lọc */}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
@@ -17,6 +17,7 @@ import type { ClassPlacementResponse, ClassResponse } from "@/types/class";
 interface BatchAssignClassModalProps {
   selectedChildren: ClassPlacementResponse[];
   classes: ClassResponse[];
+  maxBatchSize?: number;
   isOpen: boolean;
   onRemoveChild: (childId: string) => void;
   onClearSelection: () => void;
@@ -31,6 +32,7 @@ interface BatchAssignFormValues {
 export function BatchAssignClassModal({
   selectedChildren,
   classes,
+  maxBatchSize = 50,
   isOpen,
   onRemoveChild,
   onClearSelection,
@@ -39,6 +41,7 @@ export function BatchAssignClassModal({
 }: BatchAssignClassModalProps) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [confirmTargetClass, setConfirmTargetClass] = useState<ClassResponse | null>(null);
+  const classSelectRef = useRef<HTMLSelectElement | null>(null);
 
   const batchAssignMutation = useBatchAssignClass();
 
@@ -66,6 +69,7 @@ export function BatchAssignClassModal({
     isOpen: isOpen && confirmTargetClass === null,
     isLoading: batchAssignMutation.isPending,
     onClose: handleClose,
+    initialFocusRef: classSelectRef,
   });
 
   const targetClass = useMemo(
@@ -94,11 +98,11 @@ export function BatchAssignClassModal({
 
   const targetTheme = targetClass
     ? getGradeLevelTheme({
-        gradeLevelId: targetClass.gradeLevel.id,
-        minAgeMonths: targetClass.minAgeMonths,
-        maxAgeMonths: targetClass.maxAgeMonths,
-        name: targetClass.gradeLevel.name,
-      })
+      gradeLevelId: targetClass.gradeLevel.id,
+      minAgeMonths: targetClass.minAgeMonths,
+      maxAgeMonths: targetClass.maxAgeMonths,
+      name: targetClass.gradeLevel.name,
+    })
     : null;
 
   const projectedChildCount = targetClass
@@ -173,7 +177,7 @@ export function BatchAssignClassModal({
                 Xếp nhiều trẻ vào một lớp
               </h3>
               <p className="text-xs text-muted mt-0.5">
-                Đã chọn <strong>{selectedChildren.length}</strong> trẻ chưa xếp lớp (tối đa 50 trẻ/lần).
+                Đã chọn <strong>{selectedChildren.length}</strong> trẻ chưa xếp lớp (tối đa {maxBatchSize} trẻ/lần).
               </p>
             </div>
             <button
@@ -208,11 +212,10 @@ export function BatchAssignClassModal({
                   return (
                     <span
                       key={child.childId}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border max-w-full ${
-                        isMismatch
-                          ? "bg-amber-50 text-amber-900 border-amber-300"
-                          : "bg-card text-foreground border-border"
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border max-w-full ${isMismatch
+                        ? "bg-amber-50 text-amber-900 border-amber-300"
+                        : "bg-card text-foreground border-border"
+                        }`}
                     >
                       <span className="truncate max-w-[160px]">{child.fullName}</span>
                       <span className="text-[10px] text-muted shrink-0">
@@ -252,6 +255,10 @@ export function BatchAssignClassModal({
                 aria-invalid={Boolean(errors.classId)}
                 aria-describedby={errors.classId ? "batch-assign-class-error" : undefined}
                 {...classIdField}
+                ref={(element) => {
+                  classIdField.ref(element);
+                  classSelectRef.current = element;
+                }}
                 onChange={(e) => {
                   classIdField.onChange(e);
                   setServerError(null);
