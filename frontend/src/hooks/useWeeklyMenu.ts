@@ -35,6 +35,7 @@ export function useWeeklyMenu(weekStartDate: string, childId?: string, ready = t
         const apiError = toApiError(error);
         if (apiError.status === 404) {
           // Có childId thì 404 còn có thể là trẻ không còn thuộc phụ huynh: lúc đó làm mới danh sách con, không coi là tuần trống.
+          // Chuỗi dưới phải khớp message trong MenuController (backend); đổi câu chữ thì 404 trẻ bị hiểu thành tuần chưa có thực đơn.
           if (childId && apiError.message.includes("Không tìm thấy trẻ")) {
             void queryClient.invalidateQueries({ queryKey: [...MY_CHILDREN_QUERY_KEY, user?.userId], exact: true });
             throw apiError;

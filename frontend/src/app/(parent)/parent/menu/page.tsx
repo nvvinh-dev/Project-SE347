@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ChildSelect } from "@/components/parent/ChildSelect";
@@ -14,10 +15,12 @@ import { useMyChildren } from "@/hooks/useMyChildren";
 import { useAllergens, useWeeklyMenu } from "@/hooks/useWeeklyMenu";
 import { currentMenuWeek } from "@/lib/menu";
 
-export default function ParentMenuPage() {
+function ParentMenuContent() {
+  // Link từ trang Sức khỏe mang theo con đang xem; id lạ thì về con đầu tiên.
+  const initialChildId = useSearchParams().get("childId") ?? "";
   const [week, setWeek] = useState(currentMenuWeek);
   const children = useMyChildren();
-  const { control } = useForm<{ childId: string }>({ defaultValues: { childId: "" } });
+  const { control } = useForm<{ childId: string }>({ defaultValues: { childId: initialChildId } });
   const selectedChildId = useWatch({ control, name: "childId" });
   const childOptions = children.data ?? [];
   // Con đã bị gỡ liên kết thì về con đầu tiên còn lại; không có con thì vẫn xem được thực đơn chung.
@@ -52,16 +55,24 @@ export default function ParentMenuPage() {
           </div>
         </section>
       )}
-      {children.isError && children.error.status !== 403 && (
-        <p role="status" className="rounded-xl border border-warning-border bg-warning-bg px-4 py-3 text-sm text-foreground">
-          Chưa tải được danh sách con nên thực đơn chưa đối chiếu dị ứng. {children.error.message}
-        </p>
+      {children.isError && !child && children.error.status !== 403 && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-bg px-4 py-3 text-sm text-foreground">
+          <p className="min-w-0 flex-1 basis-48">Chưa tải được danh sách con nên thực đơn chưa đối chiếu dị ứng. {children.error.message}</p>
+          <Button size="sm" variant="secondary" disabled={children.isFetching} onClick={() => { void children.refetch(); }}>Thử lại</Button>
+        </div>
+      )}
+      {allergens.isError && !allergens.data && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-bg px-4 py-3 text-sm text-foreground">
+          <p className="min-w-0 flex-1 basis-48">Chưa tải được tên thành phần gây dị ứng, đang hiện theo mã.</p>
+          <Button size="sm" variant="secondary" disabled={allergens.isFetching} onClick={() => { void allergens.refetch(); }}>Thử lại</Button>
+        </div>
       )}
       {menu.isError && hasCachedData && (
         <RefreshErrorNotice className="rounded-xl border border-warning-border p-4" title="Không tải lại được thực đơn tuần."
           message={menu.error.message} isFetching={menu.isFetching} onRetry={() => { void menu.refetch(); }} />
       )}
-      {menu.isLoading ? (
+      {/* Query thực đơn còn tắt khi chờ danh sách con nên phải tính cả children.isLoading. */}
+      {menu.isLoading || children.isLoading ? (
         <div role="status"><StatusMessage status="loading" title="Đang tải thực đơn tuần…" /></div>
       ) : menu.isError && !hasCachedData ? (
         <div role="alert"><StatusMessage status="error" title="Không thể tải thực đơn tuần" message={menu.error.message}
@@ -72,5 +83,13 @@ export default function ParentMenuPage() {
           : <div role="status"><StatusMessage status="empty" title="Chưa có thực đơn cho tuần này." message="Bạn có thể chọn tuần khác để xem thực đơn." /></div>
       ) : null}
     </div>
+  );
+}
+
+export default function ParentMenuPage() {
+  return (
+    <Suspense fallback={<div role="status"><StatusMessage status="loading" title="Đang tải thực đơn tuần…" /></div>}>
+      <ParentMenuContent />
+    </Suspense>
   );
 }

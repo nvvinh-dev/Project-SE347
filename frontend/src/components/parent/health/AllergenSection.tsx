@@ -67,7 +67,7 @@ export function AllergenSection({ childId, childName }: { childId: string; child
       </div>
       <p className="flex flex-wrap items-start gap-x-1 gap-y-1 border-t border-border bg-background/40 px-4 py-3 text-sm text-muted sm:px-5">
         <span>Thông tin này chỉ do Nhân viên Y tế cập nhật; nếu chưa đúng, vui lòng báo nhà trường.</span>
-        <Link href="/parent/menu" className="font-medium text-brand-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        <Link href={`/parent/menu?childId=${encodeURIComponent(childId)}`} className="font-medium text-brand-text underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
           Xem ngày trùng trên thực đơn tuần
         </Link>
       </p>
