@@ -635,7 +635,7 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
             <LinkButton href="/teacher/attendance-history">
               Lịch sử điểm danh
             </LinkButton>
-            <LinkButton href="/teacher/class-children" aria-label="Xem lưu ý và thành phần gây dị ứng của lớp">
+            <LinkButton href="/teacher/class-children">
               Xem lưu ý của lớp
             </LinkButton>
           </div>

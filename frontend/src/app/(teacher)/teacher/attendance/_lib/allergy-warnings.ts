@@ -1,5 +1,6 @@
 import { apiClient, ApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
+import { dataFrom } from "../../_lib/api-response";
 
 export type Acknowledgement = {
   allergenCodes: string[];
@@ -41,12 +42,6 @@ export function readWarnings(value: unknown): AllergyWarning[] {
     ids.add(item.childId);
   }
   return value;
-}
-export function dataFrom(response: ApiResponse<unknown>, status: number): unknown {
-  if (!response?.success || response.data == null) {
-    throw new ApiError(response?.message ?? "Chưa thể đọc dữ liệu từ máy chủ.", response?.errors ?? null, status);
-  }
-  return response.data;
 }
 export async function getAllergyWarnings(signal?: AbortSignal) {
   const result = await apiClient.get<ApiResponse<unknown>>("/api/homeroom-allergy-warnings", { signal, timeout: 20_000 });

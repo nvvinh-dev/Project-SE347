@@ -24,7 +24,7 @@ export default function AllergyWarningsSection({ userId, date }: { userId: strin
   const restoreFocus = useRef(false);
   const query = useApiQuery({
     queryKey: ["teacher-allergy-warnings", userId, date], queryFn: ({ signal }) => getAllergyWarnings(signal),
-    retry: false, staleTime: 0, networkMode: "always", refetchOnWindowFocus: "always", refetchInterval: 30_000,
+    retry: false, staleTime: 0, networkMode: "always", refetchOnWindowFocus: "always", refetchInterval: 60_000,
   });
   const catalog = useAllergens();
   const mutation = useApiMutation({ mutationFn: acknowledgeAllergy, retry: false, networkMode: "always" });
@@ -70,7 +70,7 @@ export default function AllergyWarningsSection({ userId, date }: { userId: strin
       if (sent) await query.refetch();
     } finally { lock.current = false; setWorking(false); }
   }
-  const unavailable = working || blocked || query.isError || catalog.isPending || catalog.isError || getVietnamDate() !== date;
+  const unavailable = working || blocked || query.isError || !catalog.data || getVietnamDate() !== date;
   return <section id="allergy-warnings" aria-labelledby="allergy-warnings-title" className="min-w-0 scroll-mt-20 space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4">
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 flex-1 space-y-1">
@@ -97,7 +97,7 @@ export default function AllergyWarningsSection({ userId, date }: { userId: strin
             <span className={`text-xs font-semibold ${child.isAcknowledged ? "text-success" : "text-danger"}`}>{child.isAcknowledged ? "Đã xác nhận" : "Chưa xác nhận"}</span>
           </div>
           <p className="wrap-anywhere text-sm text-foreground"><span className="font-semibold">Thành phần gây dị ứng trùng: </span>{child.matchedAllergenCodes.map(name).join(", ")}</p>
-          <p tabIndex={0} aria-label={`Thực đơn hôm nay của ${child.childFullName}`} className="max-h-48 overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm text-foreground"><span className="font-semibold">Thực đơn hôm nay: </span>{child.menuDescription}</p>
+          <div role="region" tabIndex={0} aria-label={`Thực đơn hôm nay của ${child.childFullName}`} className="max-h-48 overflow-y-auto whitespace-pre-wrap wrap-anywhere text-sm text-foreground"><span className="font-semibold">Thực đơn hôm nay: </span>{child.menuDescription}</div>
           {child.latestAcknowledgement && <div className="wrap-anywhere text-xs leading-relaxed text-muted">
             {!child.isAcknowledged && <p className="font-semibold text-danger">Lần xác nhận trước không còn hiệu lực. Cần xác nhận lại.</p>}
             <p>{child.isAcknowledged ? "Người xác nhận" : "Người xác nhận trước"}: {child.latestAcknowledgement.acknowledgedByTeacherName || "—"}</p>
@@ -105,8 +105,8 @@ export default function AllergyWarningsSection({ userId, date }: { userId: strin
             {!child.isAcknowledged && <p>Thành phần đã xác nhận trước: {child.latestAcknowledgement.allergenCodes.map(name).join(", ")}</p>}
           </div>}
           <div className="flex flex-wrap gap-2">
-            {!child.isAcknowledged && <Button size="sm" className="min-h-11" disabled={unavailable} aria-label={`Xác nhận cảnh báo cho ${child.childFullName}`} onClick={() => { setNotice(null); setSelection(child); }}>Xác nhận đã xem</Button>}
-            <Button variant="secondary" size="sm" className="ml-auto min-h-11" aria-expanded={expanded === child.childId} onClick={() => setExpanded(expanded === child.childId ? null : child.childId)}> {expanded === child.childId ? "Ẩn" : "Xem"} thành phần của trẻ</Button>
+            {!child.isAcknowledged && <Button size="sm" className="min-h-11" disabled={unavailable} aria-label={`Xác nhận đã xem cho ${child.childFullName}`} onClick={() => { setNotice(null); setSelection(child); }}>Xác nhận đã xem</Button>}
+            <Button variant="secondary" size="sm" className="ml-auto min-h-11" aria-expanded={expanded === child.childId} onClick={() => setExpanded(expanded === child.childId ? null : child.childId)}>{expanded === child.childId ? "Ẩn" : "Xem"} thành phần của trẻ</Button>
           </div>
           {expanded === child.childId && <ChildAllergens userId={userId} childId={child.childId} />}
         </li>)}

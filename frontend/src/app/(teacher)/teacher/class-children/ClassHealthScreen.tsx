@@ -17,7 +17,7 @@ export function ClassHealthScreen() {
   const childId = useWatch({ control: form.control, name: "childId" });
   const roster = useApiQuery({
     queryKey: ["teacher-homeroom-children", user?.userId], queryFn: ({ signal }) => getHomeroomChildren(signal),
-    enabled: user?.role === "Teacher", retry: false, staleTime: 0, refetchOnWindowFocus: "always", refetchInterval: 30_000,
+    enabled: user?.role === "Teacher", retry: false, staleTime: 0, refetchOnWindowFocus: "always", refetchInterval: 60_000,
   });
   const selected = roster.data?.find((child) => child.id === childId);
   return <div className="min-w-0 space-y-5">

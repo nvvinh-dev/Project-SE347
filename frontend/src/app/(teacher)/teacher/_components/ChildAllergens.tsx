@@ -5,12 +5,12 @@ import { apiClient, ApiError } from "@/lib/axios";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import type { ApiResponse } from "@/types/auth";
 import type { Allergen } from "@/types/menu";
-import { dataFrom } from "../attendance/_lib/allergy-warnings";
+import { dataFrom } from "../_lib/api-response";
 
 export function ChildAllergens({ childId, userId }: { childId: string; userId: string }) {
   const query = useApiQuery<Allergen[]>({
     queryKey: ["teacher-child-allergens", userId, childId], retry: false, staleTime: 0,
-    refetchOnWindowFocus: "always", refetchInterval: 30_000, networkMode: "always",
+    refetchOnWindowFocus: "always", refetchInterval: 60_000, networkMode: "always",
     queryFn: async ({ signal }) => {
       const result = await apiClient.get<ApiResponse<unknown>>(`/api/children/${encodeURIComponent(childId)}/allergens`, { signal, timeout: 20_000 });
       const data = dataFrom(result.data, result.status);
