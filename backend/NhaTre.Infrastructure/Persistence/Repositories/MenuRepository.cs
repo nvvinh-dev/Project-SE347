@@ -204,6 +204,16 @@ public class MenuRepository : IMenuRepository
             .ToList();
     }
 
+    public async Task<bool> AllergenCodesExistAsync(IReadOnlyCollection<string> allergenCodes)
+    {
+        var ids = allergenCodes.Select(Allergens.ToId).Distinct().ToList();
+        if (ids.Count == 0)
+            return true;
+
+        var found = await _dbContext.Allergens.CountAsync(a => ids.Contains(a.Id));
+        return found == ids.Count;
+    }
+
     public async Task<IReadOnlyDictionary<string, string>> GetAllergenNamesAsync()
     {
         return await _dbContext.Allergens

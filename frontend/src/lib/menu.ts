@@ -1,14 +1,16 @@
 import type { MenuDay } from "@/types/menu";
 
+/** Nhà trường chỉ nấu ăn từ thứ Hai đến thứ Sáu (D39 mục 13). */
 export const MENU_DAYS: { value: MenuDay; label: string }[] = [
   { value: 1, label: "Thứ Hai" },
   { value: 2, label: "Thứ Ba" },
   { value: 3, label: "Thứ Tư" },
   { value: 4, label: "Thứ Năm" },
   { value: 5, label: "Thứ Sáu" },
-  { value: 6, label: "Thứ Bảy" },
-  { value: 7, label: "Chủ nhật" },
 ];
+
+/** Số ngày từ thứ Hai tới thứ Sáu, để hiện khoảng ngày của tuần thực đơn. */
+export const MENU_LAST_DAY_OFFSET = MENU_DAYS.length - 1;
 
 export const MENU_MEALS = [
   { key: "breakfast", label: "Bữa sáng", prefix: "Sáng", placeholder: "Ví dụ: Cháo gà, sữa" },

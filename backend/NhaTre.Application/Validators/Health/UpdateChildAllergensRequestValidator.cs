@@ -6,17 +6,22 @@ namespace NhaTre.Application.Validators.Health;
 
 public class UpdateChildAllergensRequestValidator : AbstractValidator<UpdateChildAllergensRequest>
 {
+    // Danh mục có thể thêm mục "Khác" nên không còn tự giới hạn ở 10 mã
+    private const int MaxAllergens = 30;
+
     public UpdateChildAllergensRequestValidator()
     {
-        // D39 mục 19: mỗi mã thuộc danh mục 10 dị nguyên và không lặp (AC-HEALTH-20 b, c). Không cần giới hạn
-        // số lượng riêng: không lặp và thuộc danh mục thì tối đa 10 mã. Không chép mã sai vào câu báo lỗi vì đó
-        // là chuỗi client tự gửi, như dị nguyên của thực đơn (FR-MENU-03). Mã phân biệt hoa thường
+        // D39 mục 19: mỗi mã đúng dạng mã danh mục và không lặp (AC-HEALTH-20 b, c). Mục "Khác" có thật trong
+        // danh mục hay không thì HealthService đối chiếu database. Không chép mã sai vào câu báo lỗi vì đó là
+        // chuỗi client tự gửi, như thành phần gây dị ứng của thực đơn (FR-MENU-03). Mã phân biệt hoa thường
         RuleFor(x => x.AllergenCodes)
             .Cascade(CascadeMode.Stop)
-            .NotNull().WithMessage("Danh sách dị nguyên không được để trống; trẻ không có dị nguyên thì gửi danh sách rỗng.")
-            .Must(codes => codes!.All(Allergens.IsValid))
-            .WithMessage("Danh sách dị nguyên có mã không nằm trong danh mục.")
+            .NotNull().WithMessage("Danh sách thành phần gây dị ứng không được để trống; trẻ không dị ứng thành phần nào thì gửi danh sách rỗng.")
+            .Must(codes => codes!.All(Allergens.IsWellFormed))
+            .WithMessage("Danh sách thành phần gây dị ứng có mã không nằm trong danh mục.")
             .Must(codes => codes!.Distinct().Count() == codes!.Count)
-            .WithMessage("Danh sách dị nguyên có mã bị chọn hơn một lần.");
+            .WithMessage("Danh sách thành phần gây dị ứng có mã bị chọn hơn một lần.")
+            .Must(codes => codes!.Count <= MaxAllergens)
+            .WithMessage($"Một trẻ có tối đa {MaxAllergens} thành phần gây dị ứng.");
     }
 }

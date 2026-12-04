@@ -59,19 +59,29 @@ public interface IHealthRepository
     Task<IReadOnlyList<GrowthMeasurement>> GetGrowthMeasurementsOfChildForGuardianAsync(
         Guid childId, Guid parentUserId);
 
-    // FR-HEALTH-08: danh mục 10 dị nguyên cố định, theo sort_order (D39 mục 19)
+    // FR-HEALTH-08: danh mục thành phần gây dị ứng (10 mục cố định rồi các mục "Khác"), theo sort_order (D39 mục 19)
     Task<IReadOnlyList<Allergen>> GetAllergensAsync();
 
-    // Dị nguyên của một trẻ theo sort_order, mỗi hàm một phạm vi như lưu ý sức khỏe (D39 mục 14): Y tế trẻ
+    // Mọi mã (đã đúng dạng qua validator) đều có trong danh mục; danh sách rỗng thì true
+    Task<bool> AllergenCodesExistAsync(IReadOnlyCollection<string> allergenCodes);
+
+    // Mục có tên trùng, không phân biệt hoa thường; null khi chưa có
+    Task<Allergen?> FindAllergenByNameAsync(string name);
+
+    // Thêm một mục "Khác" với tên đã chuẩn hóa, mã "Other" + id. null khi tên đã có (unique index chặn hai người
+    // cùng thêm một tên)
+    Task<Allergen?> AddAllergenAsync(string name);
+
+    // Thành phần gây dị ứng của một trẻ theo sort_order, mỗi hàm một phạm vi như lưu ý sức khỏe (D39 mục 14): Y tế trẻ
     // toàn trường, Giáo viên trẻ lớp mình phụ trách, Phụ huynh con mình. Phạm vi và dị nguyên đọc trong cùng
-    // một câu truy vấn. null khi trẻ không tồn tại hoặc ngoài phạm vi; trẻ chưa có dị nguyên thì rỗng
+    // một câu truy vấn. null khi trẻ không tồn tại hoặc ngoài phạm vi; trẻ chưa có mục nào thì rỗng
     Task<IReadOnlyList<Allergen>?> FindAllergensOfChildAsync(Guid childId);
 
     Task<IReadOnlyList<Allergen>?> FindAllergensOfChildInHomeroomClassAsync(Guid childId, Guid teacherUserId);
 
     Task<IReadOnlyList<Allergen>?> FindAllergensOfChildOfGuardianAsync(Guid childId, Guid parentUserId);
 
-    // Thay toàn bộ dị nguyên của trẻ bằng các mã đã qua validator (thuộc danh mục, không lặp) trong một
+    // Thay toàn bộ thành phần gây dị ứng của trẻ bằng các mã đã có trong danh mục, không lặp, trong một
     // transaction, rồi trả danh sách mới theo sort_order. null khi trẻ không tồn tại, khi đó không ghi gì
     Task<IReadOnlyList<Allergen>?> ReplaceAllergensOfChildAsync(Guid childId, IReadOnlyCollection<string> allergenCodes);
 
