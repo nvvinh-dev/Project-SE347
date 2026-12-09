@@ -7,7 +7,8 @@ public class AssignAssistantTeachersRequestValidator : AbstractValidator<AssignA
 {
     public AssignAssistantTeachersRequestValidator()
     {
-        // JsonRequired chỉ bắt thiếu trường; "teacherUserIds": null vẫn qua được model binding
+        // Thiếu trường hay "teacherUserIds": null đều bị model binding trả 400 trước validator (thuộc tính
+        // non-nullable); NotNull giữ lại phòng khi validator được gọi ngoài luồng model binding
         RuleFor(x => x.TeacherUserIds)
             .NotNull().WithMessage("Danh sách giáo viên phụ là bắt buộc.")
             .DependentRules(() =>

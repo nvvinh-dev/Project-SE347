@@ -62,7 +62,12 @@ public class ClassRepository : IClassRepository
 
     public async Task<bool> NameExistsAsync(string name, Guid? exceptClassId)
     {
-        return await _dbContext.Classes.AnyAsync(c => c.Name == name && c.Id != exceptClassId);
+        // BR-CLASS-05: "chồi 1" trùng "Chồi 1". Vế cột dịch thành lower(c.name) của PostgreSQL; vế tên mới
+        // EF không dịch mà tính sẵn bằng .NET thành tham số, nên hạ chữ thường ở đây, không theo culture của máy
+        var lowerName = name.ToLowerInvariant();
+
+        return await _dbContext.Classes
+            .AnyAsync(c => c.Name.ToLower() == lowerName && c.Id != exceptClassId);
     }
 
     public async Task<bool> AddAsync(Class newClass)

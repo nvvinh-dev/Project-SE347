@@ -34,7 +34,8 @@ public class ClassService : IClassService
         if (!await _classRepository.GradeLevelExistsAsync(request.GradeLevelId))
             return new ClassResult(ClassOutcome.GradeLevelNotFound);
 
-        // BR-CLASS-05: tên không trùng lớp nào khác, kể cả lớp đã lưu trữ; so trên bản đã trim như lúc lưu
+        // BR-CLASS-05: tên không trùng lớp nào khác, kể cả lớp đã lưu trữ, so không phân biệt hoa thường;
+        // so trên bản đã trim như lúc lưu
         var name = request.Name.Trim();
 
         if (await _classRepository.NameExistsAsync(name, exceptClassId: null))
