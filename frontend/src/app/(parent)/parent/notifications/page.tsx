@@ -41,7 +41,7 @@ export default function ParentNotificationsPage() {
     <div ref={topRef} className="min-w-0 scroll-mt-4 space-y-5">
       <PageHeader
         title="Thông báo từ nhà trường"
-        description="Thông báo nghỉ học, hóa đơn, sức khỏe, ảnh hoạt động và phản hồi gửi đến phụ huynh"
+        description="Thông báo nghỉ học, hóa đơn, sức khỏe, điểm danh vắng, thực đơn trùng dị ứng, ảnh hoạt động và phản hồi gửi đến phụ huynh"
       >
         <Button variant="secondary" size="sm" className="min-h-10" disabled={query.isFetching}
           onClick={() => { void query.refetch(); }}>
