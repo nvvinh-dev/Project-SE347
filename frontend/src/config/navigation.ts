@@ -8,7 +8,6 @@ export interface NavItem {
 }
 
 export const accountantNav: NavItem[] = [
-  { title: "Tổng quan", href: "/accountant", icon: "dashboard", exact: true },
   { title: "Hồ sơ trẻ", href: "/accountant/students", icon: "students" },
   { title: "Hồ sơ giáo viên", href: "/accountant/teachers", icon: "teachers" },
   { title: "Học phí & Hóa đơn", href: "/accountant/tuition", icon: "tuition" },
@@ -19,7 +18,6 @@ export const accountantNav: NavItem[] = [
 ];
 
 export const parentNav: NavItem[] = [
-  { title: "Tổng quan", href: "/parent", icon: "home", exact: true },
   { title: "Điểm danh", href: "/parent/attendance", icon: "attendance" },
   { title: "Sức khỏe & Sự cố", href: "/parent/health", icon: "health" },
   { title: "Người đón trẻ", href: "/parent/pickups", icon: "pickups" },
