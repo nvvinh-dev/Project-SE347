@@ -73,7 +73,7 @@ public interface IHealthRepository
     Task<Allergen?> AddAllergenAsync(string name);
 
     // Thành phần gây dị ứng của một trẻ theo sort_order, mỗi hàm một phạm vi như lưu ý sức khỏe (D39 mục 14): Y tế trẻ
-    // toàn trường, Giáo viên trẻ lớp mình phụ trách, Phụ huynh con mình. Phạm vi và dị nguyên đọc trong cùng
+    // toàn trường, Giáo viên trẻ lớp mình phụ trách, Phụ huynh con mình. Phạm vi và thành phần gây dị ứng đọc trong cùng
     // một câu truy vấn. null khi trẻ không tồn tại hoặc ngoài phạm vi; trẻ chưa có mục nào thì rỗng
     Task<IReadOnlyList<Allergen>?> FindAllergensOfChildAsync(Guid childId);
 

@@ -307,9 +307,9 @@ public class HealthRepository : IHealthRepository
         return allergens;
     }
 
-    // Trẻ đã lọc phạm vi kèm dị nguyên của trẻ trong cùng một câu truy vấn, nên không có lúc kiểm phạm vi xong
+    // Trẻ đã lọc phạm vi kèm thành phần gây dị ứng của trẻ trong cùng một câu truy vấn, nên không có lúc kiểm phạm vi xong
     // thì liên kết hay lớp bị gỡ mà vẫn trả dữ liệu. Không có dòng trẻ nào thì null, phân biệt với trẻ trong phạm
-    // vi chưa có dị nguyên (danh sách rỗng). Entity Child không có navigation tới child_allergens nên nối bằng ChildId
+    // vi chưa có thành phần gây dị ứng (danh sách rỗng). Entity Child không có navigation tới child_allergens nên nối bằng ChildId
     private async Task<IReadOnlyList<Allergen>?> FindAllergensAsync(IQueryable<Child> children)
     {
         var child = await children

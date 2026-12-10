@@ -81,7 +81,7 @@ public class MenuService : IMenuService
     private async Task<bool> AllergenCodesExistAsync(IReadOnlyList<MenuDayData> days)
         => await _menuRepository.AllergenCodesExistAsync(days.SelectMany(d => d.AllergenCodes).ToHashSet());
 
-    // Gọi sau khi thực đơn đã lưu (D39 mục 6). So từng trẻ: trẻ mới bị trùng, hoặc tập (ngày, dị nguyên) bị
+    // Gọi sau khi thực đơn đã lưu (D39 mục 6). So từng trẻ: trẻ mới bị trùng, hoặc tập (ngày, thành phần gây dị ứng) bị
     // trùng khác lần trước, thì báo với toàn bộ ngày trùng của tuần. Trẻ hết trùng sau khi sửa thì không báo
     private async Task NotifyAllergyConflictsAsync(
         DateOnly weekStartDate, IReadOnlyList<MenuDayData> previousDays, IReadOnlyList<MenuDayData> days)
@@ -118,7 +118,7 @@ public class MenuService : IMenuService
             .ToHashSet();
 
     // Ví dụ: "Thực đơn tuần từ 23/11/2026 có món trùng dị ứng của bé Nguyễn Văn A: thứ Tư (Đậu phộng);
-    // thứ Sáu (Đậu phộng / Trứng)." Ghi họ tên trẻ, ngày và tên dị nguyên, không ghi lớp (D39 mục 6). Tên dị
+    // thứ Sáu (Đậu phộng / Trứng)." Ghi họ tên trẻ, ngày và tên thành phần gây dị ứng, không ghi lớp (D39 mục 6). Tên dị
     // nguyên nối bằng " / " vì bản thân tên có dấu phẩy và ngoặc ("Lúa mì, gluten")
     private static string BuildConflictMessage(
         DateOnly weekStartDate,

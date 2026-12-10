@@ -5,11 +5,11 @@ namespace NhaTre.Application.Interfaces;
 
 public interface IAllergyWarningRepository
 {
-    // Các ngày của thực đơn tuần bắt đầu từ weekStartDate, xếp theo DayOfWeek, kèm dị nguyên của từng ngày.
+    // Các ngày của thực đơn tuần bắt đầu từ weekStartDate, xếp theo DayOfWeek, kèm thành phần gây dị ứng của từng ngày.
     // Rỗng khi tuần chưa có thực đơn
     Task<IReadOnlyList<MenuDayAllergens>> GetMenuDaysAsync(DateOnly weekStartDate);
 
-    // Trẻ đang thuộc lớp tài khoản này phụ trách (GVCN hoặc giáo viên phụ, D40 mục 2) có ít nhất một dị nguyên
+    // Trẻ đang thuộc lớp tài khoản này phụ trách (GVCN hoặc giáo viên phụ, D40 mục 2) có ít nhất một thành phần gây dị ứng
     // trong tập, xếp theo họ tên rồi id
     Task<IReadOnlyList<ChildAllergenMatch>> GetChildrenInScopeWithAnyAllergenAsync(
         Guid teacherUserId, IReadOnlyCollection<string> allergenCodes);
@@ -24,7 +24,7 @@ public interface IAllergyWarningRepository
     // Trẻ tồn tại và đang thuộc lớp tài khoản này phụ trách
     Task<bool> IsChildInScopeAsync(Guid childId, Guid teacherUserId);
 
-    // Mã dị nguyên của trẻ theo thứ tự danh mục; rỗng khi trẻ chưa có dị nguyên
+    // Mã thành phần gây dị ứng của trẻ theo thứ tự danh mục; rỗng khi trẻ chưa có thành phần gây dị ứng
     Task<IReadOnlyList<string>> GetChildAllergenCodesAsync(Guid childId);
 
     Task<Guid?> FindTeacherIdAsync(Guid teacherUserId);

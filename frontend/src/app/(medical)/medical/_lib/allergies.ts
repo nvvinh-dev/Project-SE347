@@ -18,7 +18,7 @@ export function readAllergens(value: unknown): Allergen[] {
   if (!Array.isArray(value) || !value.every((item) => item &&
     typeof item.code === "string" && item.code.length > 0 && typeof item.name === "string") ||
     new Set(value.map((item) => item.code)).size !== value.length) {
-    throw new ApiError("Danh sách dị nguyên từ máy chủ không hợp lệ. Vui lòng tải lại.", null, null);
+    throw new ApiError("Danh sách thành phần gây dị ứng từ máy chủ không hợp lệ. Vui lòng tải lại.", null, null);
   }
   return value;
 }

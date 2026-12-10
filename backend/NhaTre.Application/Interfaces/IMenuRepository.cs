@@ -2,18 +2,18 @@ using NhaTre.Application.DTOs.Menu;
 
 namespace NhaTre.Application.Interfaces;
 
-// Method đọc trả thẳng DTO, các ngày xếp theo DayOfWeek, mã dị nguyên xếp theo thứ tự danh mục
+// Method đọc trả thẳng DTO, các ngày xếp theo DayOfWeek, mã thành phần gây dị ứng xếp theo thứ tự danh mục
 public interface IMenuRepository
 {
     // MatchedAllergenCodes của các ngày luôn null; MenuService tự tính khi Phụ huynh xem kèm childId
     Task<WeeklyMenuResponse?> FindByWeekStartDateAsync(DateOnly weekStartDate);
 
-    // Lưu thực đơn kèm các ngày và dị nguyên của từng ngày. Trả id thực đơn; null khi tuần đã có thực đơn
+    // Lưu thực đơn kèm các ngày và thành phần gây dị ứng của từng ngày. Trả id thực đơn; null khi tuần đã có thực đơn
     // lúc INSERT chạy: unique week_start_date
     Task<Guid?> AddAsync(DateOnly weekStartDate, IReadOnlyList<MenuDayData> days);
 
-    // Thay các ngày của thực đơn bằng days: ngày đã có thì sửa mô tả và dị nguyên, ngày mới thì thêm, ngày
-    // không còn trong days thì gỡ. menu_entries.updated_at chỉ đổi ở ngày có mô tả hoặc dị nguyên đổi.
+    // Thay các ngày của thực đơn bằng days: ngày đã có thì sửa mô tả và thành phần gây dị ứng, ngày mới thì thêm, ngày
+    // không còn trong days thì gỡ. menu_entries.updated_at chỉ đổi ở ngày có mô tả hoặc thành phần gây dị ứng đổi.
     // null khi không có thực đơn mang id này
     Task<MenuReplaceResult?> ReplaceEntriesAsync(Guid weeklyMenuId, IReadOnlyList<MenuDayData> days);
 

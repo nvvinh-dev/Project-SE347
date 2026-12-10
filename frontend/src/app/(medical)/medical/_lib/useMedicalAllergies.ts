@@ -46,7 +46,7 @@ export function useSaveChildAllergens(childId: string) {
       await client.invalidateQueries({ queryKey: warningsKey(user?.userId) });
     },
     onError: async (error) => {
-      // Hồ sơ sẽ đọc lại dị nguyên trước khi mở khóa lưu; cảnh báo cũng cần được làm mới.
+      // Hồ sơ sẽ đọc lại thành phần gây dị ứng trước khi mở khóa lưu; cảnh báo cũng cần được làm mới.
       if (error.status === null) await client.invalidateQueries({ queryKey: warningsKey(user?.userId) });
     },
   });

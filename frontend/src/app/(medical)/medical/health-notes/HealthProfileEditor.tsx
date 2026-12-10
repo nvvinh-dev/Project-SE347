@@ -101,10 +101,10 @@ export function HealthProfileEditor({ child, notesReadFailed, reloadChild, onDir
       }
       if (allergensResult.status === "fulfilled" && allergensResult.value) {
         resetField("allergenCodes", { defaultValue: allergensResult.value.map((item) => item.code) });
-        success.push("Đã lưu dị nguyên thức ăn.");
+        success.push("Đã lưu thành phần gây dị ứng.");
       } else if (allergensResult.status === "rejected") {
         const error = toApiError(allergensResult.reason);
-        failures.push(`${error.status === null ? "Chưa xác minh được máy chủ đã lưu dị nguyên thức ăn" : "Dị nguyên thức ăn chưa lưu"}: ${error.message}`);
+        failures.push(`${error.status === null ? "Chưa xác minh được máy chủ đã lưu thành phần gây dị ứng" : "Thành phần gây dị ứng chưa lưu"}: ${error.message}`);
       }
       const error = notesResult.status === "rejected" || allergensResult.status === "rejected";
       setFeedback({ success: error ? success : [reconciled ? "Máy chủ đã ghi nhận thay đổi." : "Đã lưu thay đổi."],
@@ -139,13 +139,13 @@ export function HealthProfileEditor({ child, notesReadFailed, reloadChild, onDir
         {child.healthNotes?.trim() ? child.healthNotes : "Chưa có lưu ý sức khỏe."}
       </p>
     </section>
-    <section aria-label="Dị nguyên thức ăn đã lưu" className="space-y-2">
-      <h3 className="text-sm font-semibold text-foreground">Dị nguyên thức ăn</h3>
-      {allergensQuery.isError ? <StatusMessage status="error" title="Không thể tải dị nguyên của trẻ" message={allergensQuery.error.message} onRetry={() => { void allergensQuery.refetch(); }} />
-        : allergensQuery.isPending ? <StatusMessage status="loading" title="Đang tải dị nguyên của trẻ..." />
+    <section aria-label="Thành phần gây dị ứng đã lưu" className="space-y-2">
+      <h3 className="text-sm font-semibold text-foreground">Thành phần gây dị ứng</h3>
+      {allergensQuery.isError ? <StatusMessage status="error" title="Không thể tải thành phần gây dị ứng của trẻ" message={allergensQuery.error.message} onRetry={() => { void allergensQuery.refetch(); }} />
+        : allergensQuery.isPending ? <StatusMessage status="loading" title="Đang tải thành phần gây dị ứng của trẻ..." />
         : allergensQuery.data?.length ? <ul data-testid="saved-allergens" className="flex flex-wrap gap-2">
           {allergensQuery.data.map((item) => <li key={item.code} className="min-w-0 break-words rounded-lg border border-brand-border bg-brand-subtle px-3 py-2 text-sm text-brand-text">{item.name}</li>)}
-        </ul> : <p className="text-sm text-muted">Chưa ghi nhận dị nguyên thức ăn của trẻ.</p>}
+        </ul> : <p className="text-sm text-muted">Chưa ghi nhận thành phần gây dị ứng của trẻ.</p>}
     </section>
     <div className="flex justify-end border-t border-border pt-3">
       <Button className="min-h-11" onClick={() => {
@@ -165,21 +165,21 @@ export function HealthProfileEditor({ child, notesReadFailed, reloadChild, onDir
       </FormField>
       <p id={`${id}-notes-count`} className={`text-right text-xs ${overLimit ? "text-danger" : "text-muted"}`}>{rawNotes.trim().length} / 1000 ký tự</p>
     </section>
-    <section aria-label="Dị nguyên của trẻ" className="min-w-0 space-y-3 rounded-xl border border-border bg-background/30 p-4">
-      <h3 className="text-sm font-semibold text-foreground">Dị nguyên thức ăn</h3>
+    <section aria-label="Thành phần gây dị ứng của trẻ" className="min-w-0 space-y-3 rounded-xl border border-border bg-background/30 p-4">
+      <h3 className="text-sm font-semibold text-foreground">Thành phần gây dị ứng</h3>
       <p className="text-xs leading-relaxed text-muted">Chọn theo thông tin phụ huynh cung cấp để đối chiếu thực đơn. Dị ứng thuốc, bệnh nền và dị ứng ngoài danh mục ghi ở lưu ý sức khỏe.</p>
-      {allergensQuery.isError ? <StatusMessage status="error" title="Không thể tải dị nguyên của trẻ" message={allergensQuery.error.message} onRetry={() => { void allergensQuery.refetch(); }} />
-        : allergensQuery.isPending ? <StatusMessage status="loading" title="Đang tải dị nguyên của trẻ..." />
-        : catalog.isError ? <StatusMessage status="error" title="Không thể tải danh mục dị nguyên" message={catalog.error.message} onRetry={() => { void catalog.refetch(); }} />
-        : catalog.isPending ? <StatusMessage status="loading" title="Đang tải danh mục dị nguyên..." />
-        : !catalog.data?.length ? <StatusMessage status="empty" title="Danh mục dị nguyên đang trống" />
+      {allergensQuery.isError ? <StatusMessage status="error" title="Không thể tải thành phần gây dị ứng của trẻ" message={allergensQuery.error.message} onRetry={() => { void allergensQuery.refetch(); }} />
+        : allergensQuery.isPending ? <StatusMessage status="loading" title="Đang tải thành phần gây dị ứng của trẻ..." />
+        : catalog.isError ? <StatusMessage status="error" title="Không thể tải danh mục thành phần gây dị ứng" message={catalog.error.message} onRetry={() => { void catalog.refetch(); }} />
+        : catalog.isPending ? <StatusMessage status="loading" title="Đang tải danh mục thành phần gây dị ứng..." />
+        : !catalog.data?.length ? <StatusMessage status="empty" title="Danh mục thành phần gây dị ứng đang trống" />
         : <fieldset disabled={saving || !allergensReady} className="space-y-2">
-          <legend className="mb-2 text-xs font-semibold text-foreground">Chọn nhiều dị nguyên · {selected.length} đã chọn</legend>
+          <legend className="mb-2 text-xs font-semibold text-foreground">Chọn nhiều thành phần gây dị ứng · {selected.length} đã chọn</legend>
           <label htmlFor={`${id}-all`} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground has-checked:border-brand has-checked:bg-brand-subtle">
             <span className="w-4 shrink-0"><Input id={`${id}-all`} type="checkbox" className="h-4 w-4 p-0 accent-brand"
               checked={catalog.data.every((item) => selected.includes(item.code))}
               onChange={(event) => setValue("allergenCodes", event.target.checked ? catalog.data!.map((item) => item.code) : [], { shouldDirty: true, shouldValidate: true })} /></span>
-            <span>Chọn tất cả dị nguyên</span>
+            <span>Chọn tất cả thành phần gây dị ứng</span>
           </label>
           {catalog.data.map((item) => <label key={item.code} htmlFor={`${id}-${item.code}`} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground has-checked:border-brand has-checked:bg-brand-subtle">
             <span className="w-4 shrink-0"><Input id={`${id}-${item.code}`} type="checkbox" value={item.code} {...register("allergenCodes")} className="h-4 w-4 p-0 accent-brand" /></span>
@@ -202,7 +202,7 @@ export function HealthProfileEditor({ child, notesReadFailed, reloadChild, onDir
       }}>{matchesAfterReload ? "Xong" : "Hủy thay đổi"}</Button>
       <Button type="submit" className="min-h-11" isLoading={saving} disabled={!canSave}>Lưu thay đổi</Button>
     </div>
-    <ConfirmDialog isOpen={confirmClear} title="Xóa thông tin đã chọn?" description="Phần lưu ý được xóa trắng hoặc dị nguyên được bỏ chọn sẽ được cập nhật sau khi lưu. Phần không thay đổi vẫn được giữ nguyên."
+    <ConfirmDialog isOpen={confirmClear} title="Xóa thông tin đã chọn?" description="Phần lưu ý được xóa trắng hoặc thành phần gây dị ứng được bỏ chọn sẽ được cập nhật sau khi lưu. Phần không thay đổi vẫn được giữ nguyên."
       confirmText="Lưu thay đổi" cancelText="Tiếp tục sửa" isLoading={saving} onClose={() => setConfirmClear(false)}
       onConfirm={() => { void handleSubmit(save)(); }} layout="stacked" compactHeader />
   </form>;

@@ -5,8 +5,8 @@ using NhaTre.Domain.Entities;
 
 namespace NhaTre.Application.Services;
 
-// FR-HEALTH-09 (D39 mục 19, BR-HEALTH-10): trẻ có cảnh báo dị ứng ở ngày D khi tập dị nguyên của trẻ giao với
-// tập dị nguyên của ngày D trong thực đơn tuần chứa D. Cảnh báo tính lúc đọc, không lưu; chỉ lần giáo viên xác
+// FR-HEALTH-09 (D39 mục 19, BR-HEALTH-10): trẻ có cảnh báo dị ứng ở ngày D khi tập thành phần gây dị ứng của trẻ giao với
+// tập thành phần gây dị ứng của ngày D trong thực đơn tuần chứa D. Cảnh báo tính lúc đọc, không lưu; chỉ lần giáo viên xác
 // nhận được lưu, mỗi lần một dòng, không sửa, không xóa. Ngày "hôm nay" theo giờ Việt Nam (D23).
 // Không sinh thông báo: món trùng dị ứng đã được báo lúc Kế toán lưu thực đơn (FR-MENU-03). Không ghi
 // security_events (không thuộc 8 sự kiện của D50)
@@ -19,7 +19,7 @@ public class AllergyWarningService : IAllergyWarningService
         _allergyWarningRepository = allergyWarningRepository;
     }
 
-    // Hôm nay chưa có thực đơn, thực đơn hôm nay không có dị nguyên hay giáo viên chưa phụ trách lớp nào thì
+    // Hôm nay chưa có thực đơn, thực đơn hôm nay không có thành phần gây dị ứng hay giáo viên chưa phụ trách lớp nào thì
     // danh sách rỗng
     public async Task<IReadOnlyList<HomeroomAllergyWarningResponse>> GetTodayForTeacherAsync(Guid teacherUserId)
     {
@@ -158,8 +158,8 @@ public class AllergyWarningService : IAllergyWarningService
 
     // D39 mục 19: đã xác nhận khi lần xác nhận của ngày đó tạo sau menu_entries.updated_at, nên Kế toán sửa thực
     // đơn sau lần xác nhận thì cảnh báo về chưa xác nhận (AC-HEALTH-22). Thêm điều kiện lần đó đã gồm mọi dị
-    // nguyên đang trùng: Y tế thêm dị nguyên cho trẻ sau khi giáo viên xác nhận thì thực đơn không đổi, nhưng
-    // giáo viên chưa thấy dị nguyên mới. Chỉ xét lần gần nhất, để trạng thái luôn khớp lần xác nhận hiện ra
+    // nguyên đang trùng: Y tế thêm thành phần gây dị ứng cho trẻ sau khi giáo viên xác nhận thì thực đơn không đổi, nhưng
+    // giáo viên chưa thấy thành phần gây dị ứng mới. Chỉ xét lần gần nhất, để trạng thái luôn khớp lần xác nhận hiện ra
     private static bool IsAcknowledged(
         AllergyAcknowledgementRecord? acknowledgement, MenuDayAllergens menuDay, IReadOnlyList<string> matchedCodes)
         => acknowledgement is not null

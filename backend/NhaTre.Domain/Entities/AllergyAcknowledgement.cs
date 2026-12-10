@@ -8,7 +8,7 @@ public class AllergyAcknowledgement
     public Guid ChildId { get; set; }
     public Guid AcknowledgedByTeacherId { get; set; } // hồ sơ teachers của sub (D44 mục 2)
     public DateOnly AckDate { get; set; }              // server đặt, hôm nay theo giờ Việt Nam
-    public string[] AllergenCodes { get; set; } = []; // dị nguyên đang trùng lúc xác nhận
+    public string[] AllergenCodes { get; set; } = []; // thành phần gây dị ứng đang trùng lúc xác nhận
     public DateTime AcknowledgedAt { get; set; }
 
     public Child Child { get; set; } = null!;

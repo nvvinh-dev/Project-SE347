@@ -8,7 +8,7 @@ public record AllergyWarningDayResponse(
     int DayOfWeek,
     IReadOnlyList<AllergyWarningChildResponse> Children);
 
-// D45: Y tế chỉ nhận id, họ tên trẻ, mã dị nguyên trùng và đã xác nhận hay chưa; không kèm lớp hay điểm danh
+// D45: Y tế chỉ nhận id, họ tên trẻ, mã thành phần gây dị ứng trùng và đã xác nhận hay chưa; không kèm lớp hay điểm danh
 // (D40 mục 3), không kèm người xác nhận
 public record AllergyWarningChildResponse(
     Guid ChildId,
