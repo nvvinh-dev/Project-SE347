@@ -18,6 +18,8 @@ public class AllergenConfiguration : IEntityTypeConfiguration<Allergen>
         builder.Property(a => a.Name).HasMaxLength(100);
 
         builder.HasIndex(a => a.Code).IsUnique();
+        // Tên còn có unique index ix_allergens_name_lower trên lower(name), tạo bằng SQL trong migration
+        // AllowCustomAllergens vì EF không khai báo được index theo biểu thức. Không thêm HasIndex(a => a.Name)
 
         // Thứ tự khớp Allergens.Fixed: id = vị trí + 1 = sort_order
         builder.HasData(

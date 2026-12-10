@@ -46,11 +46,14 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
     formState: { errors, isDirty, defaultValues },
   } = useForm<MenuFormValues>({ defaultValues: valuesFor(menu), shouldFocusError: false });
   const days = useWatch({ control, name: "days" });
-  const allergens = useAllergens();
+  // Mã đã gắn mà danh mục đang giữ chưa có (người khác vừa thêm mục "Khác") thì hook tự tải lại danh mục.
+  const allergens = useAllergens(menu?.entries.flatMap((entry) => entry.allergenCodes) ?? []);
   const [success, setSuccess] = useState("");
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
-  const [activeDay, setActiveDay] = useState((menu?.entries[0]?.dayOfWeek ?? 1) - 1);
+  // Dữ liệu cũ có thể còn ngày thứ Bảy, Chủ nhật: mở ngày đầu tiên thuộc MENU_DAYS, không có thì thứ Hai.
+  const [activeDay, setActiveDay] = useState(() => Math.max(0,
+    MENU_DAYS.findIndex((day) => menu?.entries.some((entry) => entry.dayOfWeek === day.value))));
   const headingRef = useRef<HTMLHeadingElement>(null);
   const resetButtonRef = useRef<HTMLButtonElement>(null);
   const saveButtonRef = useRef<HTMLButtonElement>(null);
@@ -71,7 +74,9 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
   const remoteChanged = isDirty && JSON.stringify(defaultValues?.days) !== JSON.stringify(valuesFor(menu).days);
   const removedDays = MENU_DAYS.filter((day, index) => !days[index]?.enabled
     && menu?.entries.some((entry) => entry.dayOfWeek === day.value));
-  const fieldMessages = MENU_DAYS.map((_, index) => errors.days?.[index]?.breakfast?.message).filter(Boolean).join(" ");
+  // PUT thay cả tuần nên ngày ngoài thứ Hai–thứ Sáu còn sót từ trước sẽ bị gỡ khi lưu.
+  const legacyDayCount = menu?.entries.filter((entry) => !MENU_DAYS.some((day) => day.value === entry.dayOfWeek)).length ?? 0;
+  const fieldMessages =MENU_DAYS.map((_, index) => errors.days?.[index]?.breakfast?.message).filter(Boolean).join(" ");
 
   function focusDay(index: number) {
     setActiveDay(index);
@@ -135,6 +140,7 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
           <span className="rounded-full border border-brand-border bg-brand-subtle px-3 py-1 text-sm font-medium text-brand-text">{selectedCount}/{MENU_DAYS.length} ngày</span>
         </div>
         {!menu && <p className="rounded-xl border border-brand-border bg-brand-subtle px-4 py-3 text-sm text-brand-text">Tuần này chưa có thực đơn. Bạn có thể lập thực đơn bên dưới.</p>}
+        {legacyDayCount > 0 && <p className="rounded-xl border border-warning-border bg-warning-bg px-4 py-3 text-sm">Tuần này còn thực đơn thứ Bảy hoặc Chủ nhật nhập từ trước. Nhà trường chỉ nấu ăn từ thứ Hai đến thứ Sáu nên các ngày đó sẽ bị gỡ khi lưu.</p>}
         {remoteChanged && <p role="status" className="rounded-xl border border-warning-border bg-warning-bg px-4 py-3 text-sm">Thực đơn trên hệ thống vừa thay đổi. Bản nháp của bạn được giữ lại; chọn “Bỏ thay đổi” để xem bản mới trước khi lưu.</p>}
         {errors.root?.server && <p role="alert" className="rounded-xl border border-danger-border bg-danger-bg px-4 py-3 text-sm text-danger">{errors.root.server.message}</p>}
         {fieldMessages && <p role="alert" className="sr-only">{fieldMessages}</p>}
@@ -270,7 +276,10 @@ export function WeeklyMenuForm({ week, menu, isBusy, onDirtyChange, onSave }: We
       <ConfirmDialog isOpen={confirmOverwrite} title="Thay toàn bộ thực đơn tuần?" variant="destructive"
         description={<div className="space-y-2">
           <p>Thực đơn trên hệ thống đã thay đổi. Lưu bản nháp sẽ thay toàn bộ thực đơn của tuần này, kể cả nội dung người khác vừa nhập. Các ngày không được chọn trong bản nháp sẽ bị gỡ.</p>
-          {removedDays.length > 0 && <p className="font-medium text-foreground">Ngày sẽ bị gỡ: {removedDays.map((day) => day.label).join(", ")}.</p>}
+          {(removedDays.length > 0 || legacyDayCount > 0) && <p className="font-medium text-foreground">Ngày sẽ bị gỡ: {[
+            ...removedDays.map((day) => day.label),
+            ...(legacyDayCount > 0 ? ["thực đơn thứ Bảy, Chủ nhật nhập từ trước"] : []),
+          ].join(", ")}.</p>}
           <p>Chọn “Quay lại” rồi “Bỏ thay đổi” nếu muốn nạp bản trên hệ thống.</p>
         </div>}
         confirmText="Thay toàn bộ" cancelText="Quay lại" isLoading={isBusy}

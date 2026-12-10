@@ -125,7 +125,9 @@ function OtherAllergen({ allergens, dayLabel, selectedCodes, disabled, onSelect 
       return;
     }
     createAllergen.mutate(trimmed, {
-      onSuccess: (allergen) => select(allergen, `Đã thêm “${allergen.name}” vào danh mục và chọn cho ${dayLabel}.`),
+      onSuccess: ({ allergen, created }) => select(allergen, created
+        ? `Đã thêm “${allergen.name}” vào danh mục và chọn cho ${dayLabel}.`
+        : `“${allergen.name}” đã có trong danh mục và đã được chọn cho ${dayLabel}.`),
       onError: (apiError) => {
         setError(apiError.message);
         inputRef.current?.focus();
@@ -146,7 +148,8 @@ function OtherAllergen({ allergens, dayLabel, selectedCodes, disabled, onSelect 
 
   return (
     <div className="mt-3 border-t border-border pt-3">
-      {notice && <p role="status" className="mb-2 text-xs text-brand-text">{notice}</p>}
+      {/* Vùng live phải có sẵn trước khi đổi nội dung thì trình đọc màn hình mới đọc thông báo. */}
+      <p role="status" className={notice ? "mb-2 text-xs text-brand-text" : "sr-only"}>{notice}</p>
       {open ? (
         <div className="space-y-2">
           <label htmlFor={inputId} className="block text-sm font-medium text-foreground">

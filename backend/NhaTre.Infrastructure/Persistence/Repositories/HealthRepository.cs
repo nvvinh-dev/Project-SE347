@@ -210,10 +210,11 @@ public class HealthRepository : IHealthRepository
     }
 
     // lower() của PostgreSQL theo ctype en_US.UTF-8 nên hạ được cả chữ có dấu ("ĐẬU" → "đậu"), khớp với
-    // unique index trên lower(name)
+    // unique index trên lower(name). Vế tham số hạ ở .NET (EF tính sẵn biểu thức không phụ thuộc bảng) nên dùng
+    // ToLowerInvariant để kết quả không đổi theo culture của server
     public async Task<Allergen?> FindAllergenByNameAsync(string name)
     {
-        var lowered = name.ToLower();
+        var lowered = name.ToLowerInvariant();
         return await _dbContext.Allergens
             .AsNoTracking()
             .FirstOrDefaultAsync(a => a.Name.ToLower() == lowered);
