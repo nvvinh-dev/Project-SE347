@@ -6,7 +6,7 @@ using NhaTre.Domain.Entities;
 
 namespace NhaTre.Infrastructure.Persistence.Repositories;
 
-// FR-HEALTH-09: chỉ đọc thực đơn (bảng của Giang) và dị nguyên của trẻ, chỉ ghi allergy_acknowledgements
+// FR-HEALTH-09: chỉ đọc thực đơn (bảng của Giang) và thành phần gây dị ứng của trẻ, chỉ ghi allergy_acknowledgements
 public class AllergyWarningRepository : IAllergyWarningRepository
 {
     private readonly AppDbContext _dbContext;
@@ -128,7 +128,7 @@ public class AllergyWarningRepository : IAllergyWarningRepository
             .ToList();
     }
 
-    // Id dị nguyên là vị trí trong danh mục (Allergens), nên xếp theo id là xếp theo thứ tự danh mục
+    // Id thành phần gây dị ứng là vị trí trong danh mục (Allergens), nên xếp theo id là xếp theo thứ tự danh mục
     private static IReadOnlyList<string> ToCodes(IEnumerable<short> allergenIds)
         => allergenIds.Order().Select(Allergens.FromId).ToList();
 }

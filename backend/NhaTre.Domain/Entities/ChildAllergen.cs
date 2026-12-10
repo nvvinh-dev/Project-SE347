@@ -1,6 +1,6 @@
 namespace NhaTre.Domain.Entities;
 
-// FR-HEALTH-08: dị nguyên của trẻ, chỉ Y tế ghi. Y tế thay toàn bộ danh sách nên dòng bị bỏ thì xóa,
+// FR-HEALTH-08: thành phần gây dị ứng của trẻ, chỉ Y tế ghi. Y tế thay toàn bộ danh sách nên dòng bị bỏ thì xóa,
 // như class_teachers (D39 mục 19)
 public class ChildAllergen
 {

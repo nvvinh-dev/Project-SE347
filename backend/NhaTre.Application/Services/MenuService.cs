@@ -9,8 +9,8 @@ namespace NhaTre.Application.Services;
 // FR-MENU-01, FR-MENU-02: thực đơn tuần áp dụng chung cho toàn trường. Chỉ Kế toán tạo và sửa, không xóa
 // (D40 mục 1); Phụ huynh chỉ xem, không lọc theo trẻ hay lớp (BR-MENU-02). Tạo và sửa thực đơn không thuộc
 // 8 sự kiện của security_events (D50).
-// FR-MENU-03: mỗi ngày có dị nguyên của món. Tạo hoặc sửa mà có trẻ bị trùng dị nguyên thì báo phụ huynh của
-// trẻ đó và mọi Y tế đang hoạt động; trẻ có tập (ngày, dị nguyên) bị trùng không đổi thì không báo lại
+// FR-MENU-03: mỗi ngày có thành phần gây dị ứng của món. Tạo hoặc sửa mà có trẻ bị trùng thì báo phụ huynh của
+// trẻ đó và mọi Y tế đang hoạt động; trẻ có tập (ngày, thành phần) bị trùng không đổi thì không báo lại
 // (D39 mục 6, sự kiện 7)
 public class MenuService : IMenuService
 {
@@ -47,31 +47,41 @@ public class MenuService : IMenuService
         return new WeeklyMenuResult(WeeklyMenuOutcome.Success, menu with { Entries = entries });
     }
 
-    public async Task<WeeklyMenuResponse?> CreateAsync(CreateWeeklyMenuRequest request)
+    public async Task<MenuSaveResult> CreateAsync(CreateWeeklyMenuRequest request)
     {
         var days = ToDays(request.Entries);
+        if (!await AllergenCodesExistAsync(days))
+            return new MenuSaveResult(MenuSaveOutcome.UnknownAllergen);
 
         // Không kiểm trước tuần đã có thực đơn chưa: unique week_start_date chặn cả hai Kế toán cùng tạo một tuần
         var id = await _menuRepository.AddAsync(request.WeekStartDate, days);
         if (id is null)
-            return null;
+            return new MenuSaveResult(MenuSaveOutcome.WeekAlreadyHasMenu);
 
         await NotifyAllergyConflictsAsync(request.WeekStartDate, previousDays: [], days);
-        return ToResponse(id.Value, request.WeekStartDate, days);
+        return new MenuSaveResult(MenuSaveOutcome.Success, ToResponse(id.Value, request.WeekStartDate, days));
     }
 
-    public async Task<WeeklyMenuResponse?> UpdateAsync(Guid id, UpdateWeeklyMenuRequest request)
+    public async Task<MenuSaveResult> UpdateAsync(Guid id, UpdateWeeklyMenuRequest request)
     {
         var days = ToDays(request.Entries);
+        if (!await AllergenCodesExistAsync(days))
+            return new MenuSaveResult(MenuSaveOutcome.UnknownAllergen);
+
         var result = await _menuRepository.ReplaceEntriesAsync(id, days);
         if (result is null)
-            return null;
+            return new MenuSaveResult(MenuSaveOutcome.MenuNotFound);
 
         await NotifyAllergyConflictsAsync(result.WeekStartDate, result.PreviousDays, days);
-        return ToResponse(id, result.WeekStartDate, days);
+        return new MenuSaveResult(MenuSaveOutcome.Success, ToResponse(id, result.WeekStartDate, days));
     }
 
-    // Gọi sau khi thực đơn đã lưu (D39 mục 6). So từng trẻ: trẻ mới bị trùng, hoặc tập (ngày, dị nguyên) bị
+    // Validator chỉ kiểm hình dạng mã; mục "Khác" phải có thật trong danh mục (D39 mục 19). Kiểm trước khi ghi để
+    // mã sai trả 400 thay vì vấp khóa ngoại
+    private async Task<bool> AllergenCodesExistAsync(IReadOnlyList<MenuDayData> days)
+        => await _menuRepository.AllergenCodesExistAsync(days.SelectMany(d => d.AllergenCodes).ToHashSet());
+
+    // Gọi sau khi thực đơn đã lưu (D39 mục 6). So từng trẻ: trẻ mới bị trùng, hoặc tập (ngày, thành phần gây dị ứng) bị
     // trùng khác lần trước, thì báo với toàn bộ ngày trùng của tuần. Trẻ hết trùng sau khi sửa thì không báo
     private async Task NotifyAllergyConflictsAsync(
         DateOnly weekStartDate, IReadOnlyList<MenuDayData> previousDays, IReadOnlyList<MenuDayData> days)
@@ -108,7 +118,7 @@ public class MenuService : IMenuService
             .ToHashSet();
 
     // Ví dụ: "Thực đơn tuần từ 23/11/2026 có món trùng dị ứng của bé Nguyễn Văn A: thứ Tư (Đậu phộng);
-    // thứ Sáu (Đậu phộng / Trứng)." Ghi họ tên trẻ, ngày và tên dị nguyên, không ghi lớp (D39 mục 6). Tên dị
+    // thứ Sáu (Đậu phộng / Trứng)." Ghi họ tên trẻ, ngày và tên thành phần gây dị ứng, không ghi lớp (D39 mục 6). Tên dị
     // nguyên nối bằng " / " vì bản thân tên có dấu phẩy và ngoặc ("Lúa mì, gluten")
     private static string BuildConflictMessage(
         DateOnly weekStartDate,
@@ -132,7 +142,7 @@ public class MenuService : IMenuService
         return $"Thực đơn tuần từ {week} có món trùng dị ứng của bé {childFullName}: {string.Join("; ", dayParts)}.";
     }
 
-    // Validator đã bảo đảm mã nằm trong danh mục và không lặp. Mã xếp theo thứ tự danh mục để response và
+    // Validator đã bảo đảm mã đúng dạng và không lặp. Mã xếp theo thứ tự danh mục để response và
     // thông báo luôn cùng một thứ tự, không phụ thuộc thứ tự client gửi
     private static IReadOnlyList<MenuDayData> ToDays(IReadOnlyList<MenuEntryRequest> entries)
         => entries

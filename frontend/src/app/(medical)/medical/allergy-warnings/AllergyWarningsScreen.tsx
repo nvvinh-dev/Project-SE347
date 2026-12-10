@@ -35,8 +35,8 @@ export function AllergyWarningsScreen() {
   const allergenName = (code: string) => catalog.data?.find((item) => item.code === code)?.name ?? code;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   return <div className="w-full min-w-0 space-y-4 sm:space-y-5">
-    <PageHeader title="Cảnh báo dị ứng tuần" description="Xem trẻ có dị nguyên trùng thực đơn theo từng ngày trong tuần của toàn trường">
-      <LinkButton href="/medical/health-notes" variant="primary">Lưu ý sức khỏe và dị nguyên</LinkButton>
+    <PageHeader title="Cảnh báo dị ứng tuần" description="Xem trẻ có thành phần gây dị ứng trùng thực đơn theo từng ngày trong tuần của toàn trường">
+      <LinkButton href="/medical/health-notes" variant="primary">Lưu ý sức khỏe và thành phần gây dị ứng</LinkButton>
     </PageHeader>
     <section aria-label="Chọn tuần cảnh báo" className="space-y-3 rounded-xl border border-border bg-card p-4 sm:p-5">
       <form onSubmit={(event) => { void handleSubmit(({ date }) => selectWeek(date))(event); }} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
@@ -64,7 +64,7 @@ export function AllergyWarningsScreen() {
           <span className="hidden sm:inline">Tải lại</span>
         </Button>
       </form>
-      <p className="text-xs leading-relaxed text-muted">Trạng thái xác nhận được tính từ dữ liệu hiện tại. Khi thực đơn hoặc dị nguyên của trẻ thay đổi, tải lại để xem cảnh báo mới nhất.</p>
+      <p className="text-xs leading-relaxed text-muted">Trạng thái xác nhận được tính từ dữ liệu hiện tại. Khi thực đơn hoặc thành phần gây dị ứng của trẻ thay đổi, tải lại để xem cảnh báo mới nhất.</p>
     </section>
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,7 +73,7 @@ export function AllergyWarningsScreen() {
           <span className="font-semibold text-brand-text tabular-nums">{formatMenuDate(week)} – {formatMenuDate(shiftMenuDate(week, 6))}</span>
         </p>
       </div>
-    {catalog.isError && <StatusMessage status="error" title="Không thể tải tên dị nguyên" message={catalog.error.message} onRetry={() => { void catalog.refetch(); }} />}
+    {catalog.isError && <StatusMessage status="error" title="Không thể tải tên thành phần gây dị ứng" message={catalog.error.message} onRetry={() => { void catalog.refetch(); }} />}
     {query.isPending ? <StatusMessage status="loading" title="Đang tải cảnh báo dị ứng tuần..." />
       : query.isError ? <StatusMessage status="error" title="Không thể tải cảnh báo tuần" message={query.error.message} onRetry={() => { void query.refetch(); }} />
       : !query.data?.length ? <StatusMessage status="empty" title="Tuần đã chọn chưa có thực đơn" message="Chọn tuần khác để xem cảnh báo dị ứng." />
@@ -95,7 +95,7 @@ export function AllergyWarningsScreen() {
                     <h3 className="min-w-0 flex-1 basis-40 break-words text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{child.childFullName}</h3>
                     <span className={`text-xs font-semibold ${child.isAcknowledged ? "text-success" : date > today ? "text-muted" : "text-danger"}`}>{child.isAcknowledged ? "Đã xác nhận" : "Chưa xác nhận"}</span>
                   </div>
-                  <p className="break-words text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">Dị nguyên trùng: {child.matchedAllergenCodes.map(allergenName).join(", ")}</p>
+                  <p className="break-words text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">Thành phần gây dị ứng trùng: {child.matchedAllergenCodes.map(allergenName).join(", ")}</p>
                 </li>)}
               </ul>}
           </section>;

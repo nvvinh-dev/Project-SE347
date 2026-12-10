@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using NhaTre.Application.Interfaces;
 using NhaTre.Domain.Constants;
 using NhaTre.Domain.Entities;
@@ -193,7 +194,55 @@ public class HealthRepository : IHealthRepository
         return await _dbContext.Allergens
             .AsNoTracking()
             .OrderBy(a => a.SortOrder)
+            .ThenBy(a => a.Id)
             .ToListAsync();
+    }
+
+    // Mục "Khác" không bao giờ bị xóa nên mã đã có lúc kiểm thì vẫn còn lúc ghi
+    public async Task<bool> AllergenCodesExistAsync(IReadOnlyCollection<string> allergenCodes)
+    {
+        var ids = allergenCodes.Select(Allergens.ToId).Distinct().ToList();
+        if (ids.Count == 0)
+            return true;
+
+        var found = await _dbContext.Allergens.CountAsync(a => ids.Contains(a.Id));
+        return found == ids.Count;
+    }
+
+    // lower() của PostgreSQL theo ctype en_US.UTF-8 nên hạ được cả chữ có dấu ("ĐẬU" → "đậu"), khớp với
+    // unique index trên lower(name). Vế tham số hạ ở .NET (EF tính sẵn biểu thức không phụ thuộc bảng) nên dùng
+    // ToLowerInvariant để kết quả không đổi theo culture của server
+    public async Task<Allergen?> FindAllergenByNameAsync(string name)
+    {
+        var lowered = name.ToLowerInvariant();
+        return await _dbContext.Allergens
+            .AsNoTracking()
+            .FirstOrDefaultAsync(a => a.Name.ToLower() == lowered);
+    }
+
+    public async Task<Allergen?> AddAllergenAsync(string name)
+    {
+        // Xin trước id từ identity của cột để ghi mã "Other" + id ngay trong lần thêm, không phải thêm rồi sửa
+        var nextId = await _dbContext.Database
+            .SqlQuery<long>($"SELECT nextval(pg_get_serial_sequence('allergens', 'id')) AS \"Value\"")
+            .SingleAsync();
+        var id = checked((short)nextId);
+
+        var allergen = new Allergen { Id = id, Code = Allergens.FromId(id), Name = name, SortOrder = id };
+        _dbContext.Allergens.Add(allergen);
+
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Hai người cùng thêm một tên: unique index trên lower(name) chặn người sau
+            _dbContext.Entry(allergen).State = EntityState.Detached;
+            return null;
+        }
+
+        return allergen;
     }
 
     // Y tế: trẻ toàn trường (D43 mục 2), nên chỉ trẻ không tồn tại mới ra null
@@ -221,7 +270,7 @@ public class HealthRepository : IHealthRepository
     {
         await using var transaction = await _dbContext.Database.BeginTransactionAsync();
 
-        // Khóa dòng trẻ để hai lần ghi dị nguyên cho cùng một trẻ chạy lần lượt. Không khóa thì hai request
+        // Khóa dòng trẻ để hai lần ghi thành phần gây dị ứng cho cùng một trẻ chạy lần lượt. Không khóa thì hai request
         // cùng thêm một mã đều thấy mã đó chưa có, request sau vấp khóa chính (child_id, allergen_id) và trả
         // 500. EF Core không có toán tử FOR UPDATE nên viết SQL; giá trị truyền dạng tham số, không ghép chuỗi
         var lockedIds = await _dbContext.Database
@@ -258,9 +307,9 @@ public class HealthRepository : IHealthRepository
         return allergens;
     }
 
-    // Trẻ đã lọc phạm vi kèm dị nguyên của trẻ trong cùng một câu truy vấn, nên không có lúc kiểm phạm vi xong
+    // Trẻ đã lọc phạm vi kèm thành phần gây dị ứng của trẻ trong cùng một câu truy vấn, nên không có lúc kiểm phạm vi xong
     // thì liên kết hay lớp bị gỡ mà vẫn trả dữ liệu. Không có dòng trẻ nào thì null, phân biệt với trẻ trong phạm
-    // vi chưa có dị nguyên (danh sách rỗng). Entity Child không có navigation tới child_allergens nên nối bằng ChildId
+    // vi chưa có thành phần gây dị ứng (danh sách rỗng). Entity Child không có navigation tới child_allergens nên nối bằng ChildId
     private async Task<IReadOnlyList<Allergen>?> FindAllergensAsync(IQueryable<Child> children)
     {
         var child = await children

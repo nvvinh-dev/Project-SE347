@@ -74,7 +74,7 @@ export function HealthNotesScreen() {
 
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5">
-      <PageHeader title="Lưu ý sức khỏe" description="Ghi lưu ý sức khỏe và dị nguyên thức ăn theo thông tin phụ huynh cung cấp">
+      <PageHeader title="Lưu ý sức khỏe" description="Ghi lưu ý sức khỏe và thành phần gây dị ứng theo thông tin phụ huynh cung cấp">
         <LinkButton href="/medical/allergy-warnings" variant="primary" disabled={isBusy}
           onNavigate={(event) => { if (hasUnsavedChanges) { event.preventDefault(); setPendingChildId("warnings"); } }}>
           Cảnh báo dị ứng tuần
@@ -174,7 +174,7 @@ export function HealthNotesScreen() {
         </>}
 
       <ConfirmDialog isOpen={pendingChildId !== null} title="Bỏ thay đổi chưa lưu?" layout="stacked" compactHeader
-        description="Lưu ý sức khỏe hoặc lựa chọn dị nguyên chưa được lưu. Bỏ thay đổi sẽ làm mất phần vừa nhập."
+        description="Lưu ý sức khỏe hoặc lựa chọn thành phần gây dị ứng chưa được lưu. Bỏ thay đổi sẽ làm mất phần vừa nhập."
         confirmText="Bỏ thay đổi" cancelText="Tiếp tục sửa" onClose={() => setPendingChildId(null)}
         onConfirm={() => {
           if (pendingChildId === "warnings") { setProfileDirty(false); setPendingChildId(null); router.push("/medical/allergy-warnings"); }

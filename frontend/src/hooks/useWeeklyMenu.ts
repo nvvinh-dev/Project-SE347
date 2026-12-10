@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { apiClient, ApiError, toApiError } from "@/lib/axios";
@@ -49,15 +50,74 @@ export function useWeeklyMenu(weekStartDate: string, childId?: string, ready = t
   });
 }
 
-/** Danh mục dị nguyên cố định (D39 mục 19) nên chỉ tải một lần mỗi phiên. */
-export function useAllergens() {
+const ALLERGENS_QUERY_KEY = ["allergens"] as const;
+
+/**
+ * Danh mục thành phần gây dị ứng (D39 mục 19). Danh mục chỉ thêm mục "Khác" chứ không sửa hay xóa, nên tải lại sau 5 phút là đủ.
+ * `codesInUse` là các mã màn hình đang hiện (ví dụ mã đã gắn cho thực đơn): có mã chưa nằm trong danh mục đang giữ, tức là người khác
+ * vừa thêm mục "Khác", thì tải lại danh mục ngay. Mỗi tập mã thiếu chỉ tải lại một lần để mã không còn tồn tại không gây lặp.
+ */
+export function useAllergens(codesInUse: readonly string[] = []) {
+  const query = useAllergenCatalog();
+  const { data, isFetching, refetch } = query;
+  const refetchedFor = useRef("");
+  const missing = data ? [...new Set(codesInUse)].filter((code) => !data.some((item) => item.code === code)).sort().join(",") : "";
+  useEffect(() => {
+    if (!missing || isFetching || refetchedFor.current === missing) return;
+    refetchedFor.current = missing;
+    void refetch();
+  }, [missing, isFetching, refetch]);
+  return query;
+}
+
+function useAllergenCatalog() {
   return useApiQuery<Allergen[]>({
-    queryKey: ["allergens"],
-    staleTime: Infinity,
+    queryKey: ALLERGENS_QUERY_KEY,
+    staleTime: 5 * 60 * 1000,
     retry: (count, error) => count < 1 && error.status !== 403 && error.status !== 404,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<ApiResponse<Allergen[]>>("/api/allergens", { signal });
-      return readData(response.data, response.status, "Không thể tải danh mục dị nguyên.");
+      return readData(response.data, response.status, "Không thể tải danh mục thành phần gây dị ứng.");
+    },
+  });
+}
+
+/** Chuẩn hóa tên để so trùng giống backend: Unicode NFC, gộp khoảng trắng, không phân biệt hoa thường. */
+export function allergenNameKey(name: string) {
+  return name.normalize("NFC").trim().split(/\s+/).join(" ").toLocaleLowerCase("vi");
+}
+
+/** Kết quả thêm mục "Khác": `created` false là tên đã có sẵn (409), màn hình báo "đã có" thay vì "đã thêm". */
+export interface CreateAllergenResult {
+  allergen: Allergen;
+  created: boolean;
+}
+
+/**
+ * Thêm mục "Khác" vào danh mục. 409 là tên vừa được người khác thêm: tải lại danh mục rồi trả mục trùng tên,
+ * để màn hình chọn luôn mục đó như khi tạo mới.
+ */
+export function useCreateAllergen() {
+  const queryClient = useQueryClient();
+  return useApiMutation<CreateAllergenResult, string>({
+    mutationFn: async (name) => {
+      try {
+        const response = await apiClient.post<ApiResponse<Allergen>>("/api/allergens", { name });
+        return { allergen: readData(response.data, response.status, "Không thể thêm thành phần gây dị ứng."), created: true };
+      } catch (error) {
+        const apiError = toApiError(error);
+        if (apiError.status !== 409) throw apiError;
+        const response = await apiClient.get<ApiResponse<Allergen[]>>("/api/allergens");
+        const allergens = readData(response.data, response.status, apiError.message);
+        queryClient.setQueryData(ALLERGENS_QUERY_KEY, allergens);
+        const existing = allergens.find((item) => allergenNameKey(item.name) === allergenNameKey(name));
+        if (!existing) throw apiError;
+        return { allergen: existing, created: false };
+      }
+    },
+    onSuccess: ({ allergen }) => {
+      queryClient.setQueryData<Allergen[]>(ALLERGENS_QUERY_KEY, (current) =>
+        !current || current.some((item) => item.code === allergen.code) ? current : [...current, allergen]);
     },
   });
 }

@@ -5,7 +5,7 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
-import { currentMenuWeek, formatMenuDate, getWeekStart, shiftMenuDate } from "@/lib/menu";
+import { currentMenuWeek, formatMenuDate, getWeekStart, MENU_LAST_DAY_OFFSET, shiftMenuDate } from "@/lib/menu";
 
 interface MenuWeekPickerProps {
   week: string;
@@ -73,8 +73,8 @@ export function MenuWeekPicker({ week, onWeekChange }: MenuWeekPickerProps) {
           <span aria-hidden="true" className="text-xl text-brand-text/60">→</span>
           <span className="sr-only">đến</span>
           <div className="min-w-0">
-            <p className="mb-1 text-xs font-medium text-brand-text">Chủ nhật</p>
-            <time dateTime={shiftMenuDate(week, 6)} className="text-base font-semibold tracking-tight tabular-nums text-brand-text sm:text-xl">{formatMenuDate(shiftMenuDate(week, 6))}</time>
+            <p className="mb-1 text-xs font-medium text-brand-text">Thứ Sáu</p>
+            <time dateTime={shiftMenuDate(week, MENU_LAST_DAY_OFFSET)} className="text-base font-semibold tracking-tight tabular-nums text-brand-text sm:text-xl">{formatMenuDate(shiftMenuDate(week, MENU_LAST_DAY_OFFSET))}</time>
           </div>
         </div>
       </div>

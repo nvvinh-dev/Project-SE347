@@ -59,7 +59,7 @@ public class MenuRepository : IMenuRepository
             }));
         }
 
-        // Thực đơn, các ngày và dị nguyên ghi trong một SaveChanges nên cùng một transaction (D39 mục 19)
+        // Thực đơn, các ngày và thành phần gây dị ứng ghi trong một SaveChanges nên cùng một transaction (D39 mục 19)
         _dbContext.WeeklyMenus.Add(menu);
         _dbContext.MenuEntryAllergens.AddRange(allergenRows);
 
@@ -116,7 +116,7 @@ public class MenuRepository : IMenuRepository
 
         var now = DateTime.UtcNow;
 
-        // Ngày bị gỡ: xóa dị nguyên của ngày trước vì khóa ngoại Restrict; EF xóa con trước cha trong cùng lần lưu
+        // Ngày bị gỡ: xóa thành phần gây dị ứng của ngày trước vì khóa ngoại Restrict; EF xóa con trước cha trong cùng lần lưu
         foreach (var current in currentEntries.Where(c => days.All(d => d.DayOfWeek != c.DayOfWeek)))
         {
             _dbContext.MenuEntryAllergens.RemoveRange(currentAllergenRows.Where(ma => ma.MenuEntryId == current.Id));
@@ -142,7 +142,7 @@ public class MenuRepository : IMenuRepository
                 continue;
             }
 
-            // Ngày đã có thì giữ dòng cũ; chỉ đổi mô tả, dị nguyên và updated_at khi thật sự có thay đổi, vì
+            // Ngày đã có thì giữ dòng cũ; chỉ đổi mô tả, thành phần gây dị ứng và updated_at khi thật sự có thay đổi, vì
             // updated_at mới hơn lần xác nhận của giáo viên làm cảnh báo về chưa xác nhận (D39 mục 19)
             var oldRows = currentAllergenRows.Where(ma => ma.MenuEntryId == current.Id).ToList();
             var oldIds = oldRows.Select(ma => ma.AllergenId).ToHashSet();
@@ -202,6 +202,16 @@ public class MenuRepository : IMenuRepository
                 g.Key.FullName,
                 g.Select(r => r.AllergenId).Order().Select(Allergens.FromId).ToList()))
             .ToList();
+    }
+
+    public async Task<bool> AllergenCodesExistAsync(IReadOnlyCollection<string> allergenCodes)
+    {
+        var ids = allergenCodes.Select(Allergens.ToId).Distinct().ToList();
+        if (ids.Count == 0)
+            return true;
+
+        var found = await _dbContext.Allergens.CountAsync(a => ids.Contains(a.Id));
+        return found == ids.Count;
     }
 
     public async Task<IReadOnlyDictionary<string, string>> GetAllergenNamesAsync()

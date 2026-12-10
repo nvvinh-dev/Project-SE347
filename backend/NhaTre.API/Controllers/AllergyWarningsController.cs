@@ -30,7 +30,7 @@ public class AllergyWarningsController : ControllerBase
         _createAcknowledgementValidator = createAcknowledgementValidator;
     }
 
-    // Không có tham số ngày: luôn là hôm nay theo giờ Việt Nam. Trẻ không bị trùng dị nguyên thì không có mặt
+    // Không có tham số ngày: luôn là hôm nay theo giờ Việt Nam. Trẻ không bị trùng thành phần gây dị ứng thì không có mặt
     [HttpGet("homeroom-allergy-warnings")]
     [Authorize(Roles = Roles.Teacher)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<HomeroomAllergyWarningResponse>>>> GetHomeroomToday()
