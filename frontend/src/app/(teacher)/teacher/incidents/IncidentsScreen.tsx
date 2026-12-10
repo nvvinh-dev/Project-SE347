@@ -133,12 +133,12 @@ function HealthWorkspace({ userId }: { userId: string }) {
             id="health-child"
             label="Ghi nhận cho trẻ"
             required
-            hint="Chỉ hiển thị trẻ thuộc lớp bạn phụ trách"
             className="min-w-0 flex-1"
           >
             <div className="relative">
               <Select
                 id="health-child"
+                aria-describedby="health-child-hint"
                 className={cn("min-h-11 min-w-0", child?.healthNotes && "pr-14")}
                 placeholder={
                   children.isPending
@@ -192,6 +192,9 @@ function HealthWorkspace({ userId }: { userId: string }) {
             />
           </FormField>
           <ClassBatchButton userId={userId} disabled={activity.locked} />
+          <p id="health-child-hint" className="w-full text-[11px] text-muted">
+            Chỉ hiển thị trẻ thuộc lớp bạn phụ trách
+          </p>
         </form>
 
         {/* Thân trang: Card hiển thị thông tin trẻ hoặc các trạng thái Loading/Error/Empty */}

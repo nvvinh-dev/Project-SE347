@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FocusEvent, type MouseEvent } from "r
 import { createPortal } from "react-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
+import { LinkButton } from "@/components/ui/LinkButton";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/ui/DataTable";
@@ -25,6 +25,8 @@ import {
   type StudentAttendanceItem,
 } from "@/types/attendance";
 import { ClassBatchButton } from "../_components/ClassBatchSection";
+import AbsenceFollowUpSection from "./AbsenceFollowUpSection";
+import AllergyWarningsSection from "./AllergyWarningsSection";
 
 type Filter = "All" | "Unchecked" | AttendanceStatus;
 type Filters = { search: string; status: Filter };
@@ -243,6 +245,7 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
     },
     onSettled: () => {
       submitLock.current = false;
+      void queryClient.invalidateQueries({ queryKey: ["teacher-absence-follow-ups", user?.userId] });
     },
   });
 
@@ -570,7 +573,7 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
   };
 
   const renderStudentName = (student: StudentAttendanceItem) => (
-    <div className="flex items-center gap-1.5 sm:gap-2">
+    <div className="flex min-h-11 items-center gap-1.5 sm:gap-2 lg:min-h-0">
       <span className="min-w-0 break-words text-sm font-medium text-foreground">{student.fullName}</span>
       {student.healthNotes?.trim() && (
         <Button
@@ -617,22 +620,26 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
         title="Điểm danh vào lớp"
         description="Ghi nhận trạng thái đến lớp hôm nay của trẻ thuộc lớp bạn phụ trách"
       >
-        <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-border bg-brand-subtle px-3 text-xs font-medium text-brand-text">
-          Lớp phụ trách:
-          <span className="font-bold tabular-nums">
-            {roster !== undefined ? roster.length : "—"}
+        <div className="flex max-w-full flex-wrap items-center gap-2.5 sm:max-w-xs xl:max-w-none">
+          <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-brand-border bg-brand-subtle px-3 text-xs font-medium text-brand-text">
+            Lớp phụ trách:
+            <span className="font-bold tabular-nums">
+              {roster !== undefined ? roster.length : "—"}
+            </span>
+            <span>học sinh</span>
           </span>
-          <span>học sinh</span>
-        </span>
-        <span className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground">
-          {dateLabel}
-        </span>
-        <Link
-          href="/teacher/attendance-history"
-          className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-brand"
-        >
-          Lịch sử điểm danh
-        </Link>
+          <span className="inline-flex min-h-9 items-center rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground">
+            {dateLabel}
+          </span>
+          <div className="flex items-center gap-2.5">
+            <LinkButton href="/teacher/attendance-history">
+              Lịch sử điểm danh
+            </LinkButton>
+            <LinkButton href="/teacher/class-children">
+              Xem lưu ý của lớp
+            </LinkButton>
+          </div>
+        </div>
       </PageHeader>
 
       <section aria-label="Tình hình điểm danh hôm nay" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -656,6 +663,8 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
           </div>
         ))}
       </section>
+
+      {user && <AllergyWarningsSection key={`allergy-${user.userId}-${date}`} userId={user.userId} date={date} />}
 
       {feedback && (
         <div
@@ -810,7 +819,7 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
                   <li
                     key={student.childId}
                     id={`student-attendance-${student.childId}`}
-                    className="space-y-3 p-3.5 sm:p-4"
+                    className="p-3.5 sm:p-4"
                   >
                     {renderStudentName(student)}
                     <div className="w-full min-w-0">{renderAttendanceAction(student, "card", index)}</div>
@@ -965,6 +974,8 @@ export function AttendanceScreen({ roster: providedRoster }: { roster?: readonly
           </div>
         </aside>}
       </div>
+
+      {user && <AbsenceFollowUpSection key={`${user.userId}-${date}`} userId={user.userId} date={date} />}
 
       {healthTooltip && tooltipChild?.healthNotes?.trim() && createPortal(
         <div

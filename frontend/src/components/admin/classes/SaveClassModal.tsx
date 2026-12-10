@@ -25,19 +25,28 @@ interface SaveClassFormValues {
   maxCapacity: string;
 }
 
-function parseCapacityInput(raw: string): { value: number | null; invalid: boolean } {
+const MAX_CAPACITY_INT32 = 2_147_483_647;
+
+function parseCapacityInput(raw: string): {
+  value: number | null;
+  invalid: boolean;
+  tooLarge: boolean;
+} {
   const trimmed = raw.trim();
   if (!trimmed) {
-    return { value: null, invalid: false };
+    return { value: null, invalid: false, tooLarge: false };
   }
   if (!/^\d+$/.test(trimmed)) {
-    return { value: null, invalid: true };
+    return { value: null, invalid: true, tooLarge: false };
   }
   const parsed = Number(trimmed);
   if (!Number.isSafeInteger(parsed) || parsed < 1) {
-    return { value: null, invalid: true };
+    return { value: null, invalid: true, tooLarge: false };
   }
-  return { value: parsed, invalid: false };
+  if (parsed > MAX_CAPACITY_INT32) {
+    return { value: null, invalid: true, tooLarge: true };
+  }
+  return { value: parsed, invalid: false, tooLarge: false };
 }
 
 export function SaveClassModal({
@@ -133,9 +142,13 @@ export function SaveClassModal({
 
   const minCapacityField = register("minCapacity", {
     validate: {
-      positiveInteger: (value) =>
-        !parseCapacityInput(value).invalid ||
-        "Sĩ số tối thiểu phải là số nguyên từ 1 trở lên.",
+      positiveInteger: (value) => {
+        const parsed = parseCapacityInput(value);
+        if (parsed.tooLarge) {
+          return "Sĩ số tối thiểu không được vượt quá 2.147.483.647.";
+        }
+        return !parsed.invalid || "Sĩ số tối thiểu phải là số nguyên từ 1 trở lên.";
+      },
       notGreaterThanMax: (value) => {
         const minParsed = parseCapacityInput(value);
         const maxParsed = parseCapacityInput(getValues("maxCapacity"));
@@ -154,21 +167,12 @@ export function SaveClassModal({
 
   const maxCapacityField = register("maxCapacity", {
     validate: {
-      positiveInteger: (value) =>
-        !parseCapacityInput(value).invalid ||
-        "Sĩ số tối đa phải là số nguyên từ 1 trở lên.",
-      notLessThanMin: (value) => {
-        const minParsed = parseCapacityInput(getValues("minCapacity"));
-        const maxParsed = parseCapacityInput(value);
-        if (minParsed.invalid || maxParsed.invalid) return true;
-        if (
-          minParsed.value !== null &&
-          maxParsed.value !== null &&
-          maxParsed.value < minParsed.value
-        ) {
-          return "Sĩ số tối đa không được nhỏ hơn sĩ số tối thiểu.";
+      positiveInteger: (value) => {
+        const parsed = parseCapacityInput(value);
+        if (parsed.tooLarge) {
+          return "Sĩ số tối đa không được vượt quá 2.147.483.647.";
         }
-        return true;
+        return !parsed.invalid || "Sĩ số tối đa phải là số nguyên từ 1 trở lên.";
       },
     },
   });

@@ -8,6 +8,7 @@ import { ClassPlacementTable } from "@/components/admin/classes/ClassPlacementTa
 import { AssignHomeroomTeacherModal } from "@/components/admin/classes/AssignHomeroomTeacherModal";
 import { AssignAssistantTeachersModal } from "@/components/admin/classes/AssignAssistantTeachersModal";
 import { AssignClassModal } from "@/components/admin/classes/AssignClassModal";
+import { BatchAssignClassModal } from "@/components/admin/classes/BatchAssignClassModal";
 import { SaveClassModal } from "@/components/admin/classes/SaveClassModal";
 import {
   useGradeLevels,
@@ -20,6 +21,8 @@ import { useUsers } from "@/hooks/useUsers";
 import { getGradeLevelTheme } from "@/lib/classAge";
 import { toApiError } from "@/lib/axios";
 import type { ClassPlacementResponse, ClassResponse } from "@/types/class";
+
+const MAX_BATCH_ASSIGN = 50;
 
 type SaveModalState =
   | { mode: "create"; defaultGradeLevelId?: number }
@@ -83,6 +86,8 @@ export default function AdminClassesPage() {
   const [removingTeacherClassId, setRemovingTeacherClassId] = useState<string | null>(null);
   const [removeTeacherError, setRemoveTeacherError] = useState<string | null>(null);
   const [assigningChild, setAssigningChild] = useState<ClassPlacementResponse | null>(null);
+  const [selectedBatchChildIds, setSelectedBatchChildIds] = useState<string[]>([]);
+  const [isBatchAssignModalOpen, setIsBatchAssignModalOpen] = useState<boolean>(false);
 
   // Lấy dữ liệu lớp mới nhất tương ứng với ID đang mở modal
   const editingClass = useMemo(
@@ -143,6 +148,76 @@ export default function AdminClassesPage() {
       unassigned: unassignedChildren,
     };
   }, [placements]);
+
+  // Chỉ giữ lại các id trẻ còn hợp lệ và đang chưa xếp lớp (AC-CLASS-13: lỗi 400/409 giữ nguyên selection)
+  const unassignedPlacementById = useMemo(() => {
+    const map = new Map<string, ClassPlacementResponse>();
+    for (const p of placements) {
+      if (p.classId === null) {
+        map.set(p.childId, p);
+      }
+    }
+    return map;
+  }, [placements]);
+
+  const selectedBatchChildren = useMemo(
+    () =>
+      selectedBatchChildIds
+        .map((id) => unassignedPlacementById.get(id))
+        .filter((item): item is ClassPlacementResponse => item !== undefined),
+    [selectedBatchChildIds, unassignedPlacementById]
+  );
+
+  const effectiveSelectedChildIds = useMemo(
+    () => selectedBatchChildren.map((c) => c.childId),
+    [selectedBatchChildren]
+  );
+
+  const handleToggleBatchChild = useCallback(
+    (childId: string) => {
+      setSelectedBatchChildIds((prev) => {
+        // Lọc bỏ id của trẻ đã được xếp bằng thao tác khác trước khi đếm giới hạn lô
+        const activePrev = prev.filter((id) => unassignedPlacementById.has(id));
+        if (activePrev.includes(childId)) {
+          return activePrev.filter((id) => id !== childId);
+        }
+        if (activePrev.length >= MAX_BATCH_ASSIGN) return activePrev;
+        return [...activePrev, childId];
+      });
+    },
+    [unassignedPlacementById]
+  );
+
+  const handleSetPageBatchSelection = useCallback(
+    (childIds: string[], checked: boolean) => {
+      setSelectedBatchChildIds((prev) => {
+        const activePrev = prev.filter((id) => unassignedPlacementById.has(id));
+        const targetSet = new Set(childIds);
+        if (!checked) {
+          return activePrev.filter((id) => !targetSet.has(id));
+        }
+        const next = [...activePrev];
+        for (const id of childIds) {
+          if (!next.includes(id) && next.length < MAX_BATCH_ASSIGN) {
+            next.push(id);
+          }
+        }
+        return next;
+      });
+    },
+    [unassignedPlacementById]
+  );
+
+  const handleRemoveChildFromBatch = useCallback(
+    (childId: string) => {
+      const nextCount = effectiveSelectedChildIds.filter((id) => id !== childId).length;
+      setSelectedBatchChildIds((prev) => prev.filter((id) => id !== childId));
+      if (nextCount === 0) {
+        setIsBatchAssignModalOpen(false);
+      }
+    },
+    [effectiveSelectedChildIds]
+  );
 
   // Nhóm các lớp đang hoạt động theo 3 khối cố định (giữ thứ tự sort_order từ backend)
   const studentCountByClassId = useMemo(() => {
@@ -466,7 +541,7 @@ export default function AdminClassesPage() {
         )}
       </div>
 
-      {/* 3. Bảng danh sách trẻ cần xếp lớp (D45, AC-CLASS-04) */}
+      {/* 3. Bảng danh sách trẻ cần xếp lớp (D45, AC-CLASS-04, AC-CLASS-13) */}
       <ClassPlacementTable
         placements={placements}
         classes={classes}
@@ -478,6 +553,13 @@ export default function AdminClassesPage() {
         currentPage={currentPage}
         onPageChange={setCurrentPage}
         onOpenAssignModal={(child) => setAssigningChild(child)}
+        selectedChildIds={effectiveSelectedChildIds}
+        onToggleChildSelection={handleToggleBatchChild}
+        onSetPageSelection={handleSetPageBatchSelection}
+        onSelectChildIds={(ids) => setSelectedBatchChildIds(ids.slice(0, MAX_BATCH_ASSIGN))}
+        onClearSelection={() => setSelectedBatchChildIds([])}
+        onOpenBatchAssignModal={() => setIsBatchAssignModalOpen(true)}
+        maxBatchSize={MAX_BATCH_ASSIGN}
         isLoading={isLoadingPlacements}
         isError={isErrorPlacements}
         error={errorPlacements}
@@ -515,6 +597,26 @@ export default function AdminClassesPage() {
           isOpen={assigningChild !== null}
           onClose={() => setAssigningChild(null)}
           onSuccess={showToast}
+        />
+      )}
+
+      {/* 6b. Modal Xếp nhiều trẻ vào một lớp hàng loạt (AC-CLASS-13, D39 mục 21) */}
+      {isBatchAssignModalOpen && selectedBatchChildren.length > 0 && (
+        <BatchAssignClassModal
+          selectedChildren={selectedBatchChildren}
+          classes={classes}
+          maxBatchSize={MAX_BATCH_ASSIGN}
+          isOpen
+          onRemoveChild={handleRemoveChildFromBatch}
+          onClearSelection={() => setSelectedBatchChildIds([])}
+          onClose={() => setIsBatchAssignModalOpen(false)}
+          onSuccess={(message) => {
+            showToast(message);
+            // Thanh thao tác chứa nút mở modal vừa biến mất nên đưa focus về tiêu đề bảng danh sách trẻ
+            requestAnimationFrame(() => {
+              document.getElementById("class-placement-table-heading")?.focus();
+            });
+          }}
         />
       )}
 

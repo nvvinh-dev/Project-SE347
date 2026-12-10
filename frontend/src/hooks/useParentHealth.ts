@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { apiClient, ApiError, toApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
+import type { Allergen } from "@/types/menu";
 import type { ParentHealthResponse, ParentIncident, ParentIncidentDetail } from "@/types/health";
 import { useApiQuery } from "./useApiQuery";
 import { MY_CHILDREN_QUERY_KEY } from "./useMyChildren";
@@ -45,6 +46,12 @@ function useChildQuery<T>(path: string, fallbackMessage: string, enabled: boolea
 export function useParentHealth(childId: string) {
   return useChildQuery<ParentHealthResponse>(
     `/api/children/${childId}/health`, "Không thể tải thông tin sức khỏe. Vui lòng thử lại.", !!childId);
+}
+
+/** Thành phần gây dị ứng đã ghi của con (FR-HEALTH-08); rỗng là chưa có. */
+export function useParentChildAllergens(childId: string) {
+  return useChildQuery<Allergen[]>(
+    `/api/children/${childId}/allergens`, "Không thể tải thành phần gây dị ứng. Vui lòng thử lại.", !!childId);
 }
 
 export function useParentIncidents(childId: string) {

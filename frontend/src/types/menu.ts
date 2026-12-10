@@ -13,10 +13,15 @@ export interface Allergen {
   name: string;
 }
 
+/** Ngày của thực đơn khi đọc về; `matchedAllergenCodes` chỉ có khi phụ huynh xem kèm `childId` (rỗng là không trùng). */
+export interface MenuEntryResponse extends MenuEntry {
+  matchedAllergenCodes?: string[] | null;
+}
+
 export interface WeeklyMenuResponse {
   id: string;
   weekStartDate: string;
-  entries: MenuEntry[];
+  entries: MenuEntryResponse[];
 }
 
 export interface CreateWeeklyMenuRequest {

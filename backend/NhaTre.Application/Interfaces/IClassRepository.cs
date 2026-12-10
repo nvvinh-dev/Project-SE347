@@ -18,7 +18,8 @@ public interface IClassRepository
     // Kèm khối của lớp; đọc cả lớp đã lưu trữ để Service trả 409 thay vì 404
     Task<Class?> FindByIdAsync(Guid id);
 
-    // So đúng chuỗi như unique index của classes.name, kể cả lớp đã lưu trữ; exceptClassId là lớp đang sửa
+    // So không phân biệt hoa thường, kể cả lớp đã lưu trữ; exceptClassId là lớp đang sửa. Unique index của
+    // classes.name chỉ chặn tên giống hệt, nên là lớp chặn sau cùng chứ không thay được kiểm tra này
     Task<bool> NameExistsAsync(string name, Guid? exceptClassId);
 
     // false khi unique index chặn: request khác vừa dùng tên này giữa lúc Service kiểm tra và lúc ghi

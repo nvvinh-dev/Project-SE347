@@ -8,6 +8,7 @@ import type {
   ClassPlacementResponse,
   SaveClassRequest,
   AssignClassRequest,
+  BatchAssignClassRequest,
   AssignHomeroomTeacherRequest,
   AssignAssistantTeachersRequest,
 } from "@/types/class";
@@ -32,9 +33,10 @@ export function useGradeLevels() {
 /**
  * Lấy danh sách lớp học đang hoạt động theo thứ tự khối và tên (GET /api/classes)
  */
-export function useClasses() {
+export function useClasses(enabled = true) {
   return useApiQuery<ClassResponse[]>({
     queryKey: CLASSES_QUERY_KEY,
+    enabled,
     queryFn: async () => {
       const response = await apiClient.get<ApiResponse<ClassResponse[]>>("/api/classes");
       return response.data.data ?? [];
@@ -147,6 +149,33 @@ export function useAssignClass() {
     },
     onError: (error) => {
       // Khi gặp xung đột dữ liệu (409) hoặc dữ liệu đã bị xóa (404), tự động đồng bộ lại cache
+      if (error.status === 409 || error.status === 404) {
+        queryClient.invalidateQueries({ queryKey: CLASS_PLACEMENTS_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });
+      }
+    },
+  });
+}
+
+/**
+ * Xếp nhiều trẻ chưa xếp lớp vào cùng một lớp trong một lần gửi (PUT /api/class-placements/batch)
+ * AC-CLASS-13 & D39 mục 21: Tất cả hoặc không, tối đa 50 trẻ mỗi lô
+ */
+export function useBatchAssignClass() {
+  const queryClient = useQueryClient();
+  return useApiMutation<ClassPlacementResponse[], BatchAssignClassRequest>({
+    mutationFn: async (data) => {
+      const response = await apiClient.put<ApiResponse<ClassPlacementResponse[]>>(
+        "/api/class-placements/batch",
+        data
+      );
+      return response.data.data ?? [];
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: CLASS_PLACEMENTS_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });
+    },
+    onError: (error) => {
       if (error.status === 409 || error.status === 404) {
         queryClient.invalidateQueries({ queryKey: CLASS_PLACEMENTS_QUERY_KEY });
         queryClient.invalidateQueries({ queryKey: CLASSES_QUERY_KEY });

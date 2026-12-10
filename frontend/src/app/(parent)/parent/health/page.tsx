@@ -3,6 +3,7 @@
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ChildSelect } from "@/components/parent/ChildSelect";
+import { AllergenSection } from "@/components/parent/health/AllergenSection";
 import { HealthSummary } from "@/components/parent/health/HealthSummary";
 import { IncidentList } from "@/components/parent/health/IncidentList";
 import { RefreshErrorNotice } from "@/components/parent/RefreshErrorNotice";
@@ -35,6 +36,7 @@ function ChildHealthViewer({ childOptions }: { childOptions: MyChildResponse[] }
         </div>
       </div>
       {/* Đổi trẻ thì đặt lại phân trang và các phần ảnh đang mở; ô chọn con vẫn giữ focus. */}
+      <AllergenSection key={`allergen-${child.id}`} childId={child.id} childName={child.fullName} />
       <HealthSummary key={`health-${child.id}`} childId={child.id} />
       <IncidentList key={`incident-${child.id}`} childId={child.id} />
     </div>

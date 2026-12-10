@@ -50,6 +50,7 @@ export const teacherNav: NavItem[] = [
 export const medicalNav: NavItem[] = [
   { title: "Theo dõi thể chất", href: "/medical/health", icon: "health", exact: true },
   { title: "Sổ lưu ý & Dị ứng", href: "/medical/health-notes", icon: "notes" },
+  { title: "Cảnh báo dị ứng tuần", href: "/medical/allergy-warnings", icon: "alert", exact: true },
   { title: "Hồ sơ sức khỏe & Sự cố", href: "/medical/health-history", icon: "history" },
   { title: "Thông báo", href: "/medical/notifications", icon: "notifications" },
 ];

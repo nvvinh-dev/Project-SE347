@@ -13,10 +13,11 @@ namespace NhaTre.API.Controllers;
 // gốc của Controller là api/ và mỗi action tự ghi tên tài nguyên.
 // Chỉ Admin tạo, sửa, lưu trữ lớp theo khối (FR-CLASS-03), xếp trẻ vào lớp, gán giáo viên chủ nhiệm
 // (FR-CLASS-01) và giáo viên phụ (FR-CLASS-02). 3 khối cố định, không tạo hay sửa khối; lớp không bị xóa,
-// chỉ lưu trữ (D39 mục 3)
+// chỉ lưu trữ (D39 mục 3).
+// Kế toán chỉ xem danh sách lớp để chọn phạm vi lập hóa đơn hàng loạt (FR-TUITION-10), nên quyền gắn
+// theo từng action: [Authorize] ở mức class cộng dồn với mức action thì Kế toán phải là Admin nữa
 [ApiController]
 [Route("api")]
-[Authorize(Roles = Roles.Admin)]
 public class ClassesController : ControllerBase
 {
     private const string ClassArchivedMessage = "Lớp này đã được lưu trữ, không thể thao tác thêm.";
@@ -45,6 +46,7 @@ public class ClassesController : ControllerBase
         _assignAssistantTeachersValidator = assignAssistantTeachersValidator;
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpGet("grade-levels")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<GradeLevelResponse>>>> GetGradeLevels()
     {
@@ -53,6 +55,7 @@ public class ClassesController : ControllerBase
     }
 
     // Chỉ lớp đang hoạt động, xếp theo khối
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Accountant}")]
     [HttpGet("classes")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ClassResponse>>>> GetClasses()
     {
@@ -61,6 +64,7 @@ public class ClassesController : ControllerBase
     }
 
     // Chưa có route xem một lớp nên 201 không kèm Location (api-conventions §4)
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("classes")]
     public async Task<ActionResult<ApiResponse<ClassResponse>>> CreateClass([FromBody] SaveClassRequest request)
     {
@@ -83,6 +87,7 @@ public class ClassesController : ControllerBase
     }
 
     // Gửi đủ khối, tên và sĩ số; đổi khối chỉ khi lớp chưa có trẻ
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("classes/{id:guid}")]
     public async Task<ActionResult<ApiResponse<ClassResponse>>> UpdateClass(
         Guid id, [FromBody] SaveClassRequest request)
@@ -112,6 +117,7 @@ public class ClassesController : ControllerBase
     }
 
     // Hành động nghiệp vụ một chiều, không tạo tài nguyên mới nên trả 200 (api-conventions §4)
+    [Authorize(Roles = Roles.Admin)]
     [HttpPost("classes/{id:guid}/archive")]
     public async Task<ActionResult<ApiResponse<ClassResponse>>> ArchiveClass(Guid id)
     {
@@ -128,6 +134,7 @@ public class ClassesController : ControllerBase
         };
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("classes/{id:guid}/homeroom-teacher")]
     public async Task<ActionResult<ApiResponse<ClassResponse>>> AssignHomeroomTeacher(
         Guid id, [FromBody] AssignHomeroomTeacherRequest request)
@@ -164,6 +171,7 @@ public class ClassesController : ControllerBase
     }
 
     // FR-CLASS-02: gửi toàn bộ danh sách giáo viên phụ, rỗng là gỡ hết; không có DELETE
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("classes/{id:guid}/assistant-teachers")]
     public async Task<ActionResult<ApiResponse<ClassResponse>>> AssignAssistantTeachers(
         Guid id, [FromBody] AssignAssistantTeachersRequest request)
@@ -191,6 +199,7 @@ public class ClassesController : ControllerBase
     }
 
     // AC-CLASS-04: mỗi trẻ chỉ có họ tên, ngày sinh, lớp hiện tại
+    [Authorize(Roles = Roles.Admin)]
     [HttpGet("class-placements")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ClassPlacementResponse>>>> GetPlacements()
     {
@@ -198,6 +207,7 @@ public class ClassesController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<ClassPlacementResponse>>.Ok(result));
     }
 
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("class-placements/{childId:guid}")]
     public async Task<ActionResult<ApiResponse<ClassPlacementResponse>>> AssignClass(
         Guid childId, [FromBody] AssignClassRequest request)
@@ -235,6 +245,7 @@ public class ClassesController : ControllerBase
     // D39 mục 21: xếp tối đa 50 trẻ vào một lớp, tất cả hoặc không (AC-CLASS-13). Status code như route từng
     // trẻ; sai tuổi hay trẻ đã ở lớp này thì message nêu họ tên những trẻ cần bỏ khỏi lô. Route "batch" không
     // khớp ràng buộc {childId:guid} của route trên nên hai route không lẫn nhau
+    [Authorize(Roles = Roles.Admin)]
     [HttpPut("class-placements/batch")]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<ClassPlacementResponse>>>> AssignClassBatch(
         [FromBody] BatchAssignClassRequest request)
