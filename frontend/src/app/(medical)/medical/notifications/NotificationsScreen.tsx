@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/Select";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { useNotifications } from "@/hooks/useNotifications";
 import { formatIncidentNotification } from "./_lib/formatIncidentNotification";
+import { medicalNotificationKind, medicalNotificationTitles, menuAllergyWeekStart } from "./_lib/medicalNotificationKind";
 
 const timeFormatter = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayFormatter = new Intl.DateTimeFormat("vi-VN", {
@@ -59,6 +60,7 @@ export function NotificationsScreen() {
   }, [data?.items, search, receivedDate]);
   const selected = data?.items.find((item) => item.id === selectedId);
   const selectedFields = selected ? formatIncidentNotification(selected.message) : null;
+  const selectedKind = selected ? medicalNotificationKind(selected.message) : null;
   const hasFilters = Boolean(search.trim() || receivedDate);
   const totalPages = data ? Math.max(1, Math.ceil(data.totalCount / data.pageSize)) : 1;
 
@@ -104,9 +106,9 @@ export function NotificationsScreen() {
 
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5">
-      <PageHeader title="Hộp thư sự cố" description={data
+      <PageHeader title="Hộp thư thông báo" description={data
         ? `Tổng số: ${data.totalCount} thông báo · Sắp xếp mới nhất trước`
-        : "Thông báo nhận khi giáo viên ghi nhận sự cố mới của trẻ"}>
+        : "Thông báo nhận khi giáo viên ghi nhận sự cố mới hoặc thực đơn tuần trùng thành phần gây dị ứng của trẻ"}>
         <Button variant="secondary" size="sm" className="min-h-10" disabled={query.isFetching}
           onClick={() => { void query.refetch(); }}>{query.isFetching ? "Đang tải..." : "Tải lại"}</Button>
       </PageHeader>
@@ -141,9 +143,9 @@ export function NotificationsScreen() {
               action={<Button variant="secondary" onClick={closeDetail}>Về hộp thư</Button>} />}
 
             <div className={`grid min-w-0 items-start gap-4 lg:gap-5 ${selected ? "lg:grid-cols-[minmax(0,21fr)_minmax(0,29fr)]" : ""}`}>
-              <section aria-label="Danh sách thông báo sự cố" className={`min-w-0 space-y-3 ${selected ? "hidden lg:block lg:h-[max(32rem,calc(100dvh-17rem))] lg:overflow-y-auto" : ""}`}>
-                {data.items.length === 0 ? <StatusMessage status="empty" title={data.totalCount === 0 ? "Chưa có thông báo sự cố" : "Trang này không còn thông báo"}
-                  message={data.totalCount === 0 ? "Thông báo sẽ xuất hiện khi giáo viên ghi nhận một sự cố mới." : "Danh sách đã thay đổi. Vui lòng quay về trang đầu."}
+              <section aria-label="Danh sách thông báo" className={`min-w-0 space-y-3 ${selected ? "hidden lg:block lg:h-[max(32rem,calc(100dvh-17rem))] lg:overflow-y-auto" : ""}`}>
+                {data.items.length === 0 ? <StatusMessage status="empty" title={data.totalCount === 0 ? "Chưa có thông báo" : "Trang này không còn thông báo"}
+                  message={data.totalCount === 0 ? "Thông báo sẽ xuất hiện khi giáo viên ghi nhận sự cố mới hoặc thực đơn tuần trùng thành phần gây dị ứng của trẻ." : "Danh sách đã thay đổi. Vui lòng quay về trang đầu."}
                   action={currentPage > 1 ? <Button variant="secondary" onClick={() => changePage(1)}>Về trang đầu</Button> : undefined} />
                   : filteredItems.length === 0 ? <StatusMessage status="empty" title="Không có thông báo phù hợp" message="Thử từ khóa hoặc ngày nhận khác trong trang này."
                     action={<Button variant="secondary" onClick={clearFilters}>Xóa bộ lọc</Button>} />
@@ -172,7 +174,7 @@ export function NotificationsScreen() {
                                   <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-warning-bg text-warning">
                                     <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 4h.01M10.3 3.9 2.6 17.2A2 2 0 004.3 20h15.4a2 2 0 001.7-2.8L13.7 3.9a2 2 0 00-3.4 0z" /></svg>
                                   </span>
-                                  <span className="min-w-0 break-words pt-1 text-sm font-semibold text-foreground [overflow-wrap:anywhere]">Thông báo sự cố</span>
+                                  <span className="min-w-0 break-words pt-1 text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{medicalNotificationTitles[medicalNotificationKind(item.message)]}</span>
                                 </span>
                                 <span className="pt-1 text-xs font-normal text-muted">Nhận lúc <time dateTime={item.createdAtUtc}>{timeFormatter.format(new Date(item.createdAtUtc))} - {dayFormatter.format(new Date(item.createdAtUtc))}</time></span>
                               </span>
@@ -223,7 +225,7 @@ export function NotificationsScreen() {
                   </div>
                 </dl>
                 <div className="space-y-2 p-4 sm:p-5">
-                  <h3 className="text-base font-semibold text-foreground">{selectedFields ? "Mô tả sự cố" : "Nội dung thông báo sự cố"}</h3>
+                  <h3 className="text-base font-semibold text-foreground">{selectedFields ? "Mô tả sự cố" : "Nội dung thông báo"}</h3>
                   <p data-testid="incident-description" className="select-text whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground [overflow-wrap:anywhere]">{selectedFields?.description ?? selected.message}</p>
                   {selectedFields && <details className="min-w-0 text-xs text-muted">
                     <summary className="ml-auto w-fit cursor-pointer rounded hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-hover">Xem thông báo gốc</summary>
@@ -231,12 +233,20 @@ export function NotificationsScreen() {
                   </details>}
                 </div>
                 </div>
-                <div className="flex shrink-0 justify-end border-t border-border bg-card p-4 sm:p-5">
-                      <Button size="sm" className="min-h-10 whitespace-nowrap" aria-label="Xem lịch sử sức khỏe" title="Xem lịch sử sức khỏe"
-                        onClick={() => router.push("/medical/health-history")}>
-                        Xem lịch sử sức khỏe <span aria-hidden="true">→</span>
-                      </Button>
-                </div>
+                {selectedKind !== "other" && <div className="flex shrink-0 justify-end border-t border-border bg-card p-4 sm:p-5">
+                      {selectedKind === "menuAllergy"
+                        ? <Button size="sm" className="min-h-10 whitespace-nowrap" aria-label="Xem cảnh báo dị ứng tuần" title="Xem cảnh báo dị ứng tuần"
+                          onClick={() => {
+                            const week = menuAllergyWeekStart(selected.message);
+                            router.push(week ? `/medical/allergy-warnings?week=${week}` : "/medical/allergy-warnings");
+                          }}>
+                          Xem cảnh báo dị ứng tuần <span aria-hidden="true">→</span>
+                        </Button>
+                        : <Button size="sm" className="min-h-10 whitespace-nowrap" aria-label="Xem lịch sử sức khỏe" title="Xem lịch sử sức khỏe"
+                          onClick={() => router.push("/medical/health-history")}>
+                          Xem lịch sử sức khỏe <span aria-hidden="true">→</span>
+                        </Button>}
+                </div>}
               </section>}
             </div>
           </>

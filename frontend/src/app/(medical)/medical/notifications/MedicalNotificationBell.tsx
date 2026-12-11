@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/Button";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { useNotifications } from "@/hooks/useNotifications";
+import { medicalNotificationKind, medicalNotificationTitles } from "./_lib/medicalNotificationKind";
 
 interface PanelPosition {
   left: number;
@@ -100,7 +101,7 @@ export function MedicalNotificationBell() {
   return (
     <>
       <Button ref={triggerRef} variant="ghost" size="sm" className="h-10 w-10 shrink-0 p-0" title="Thông báo"
-        aria-label="Thông báo sự cố" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined}
+        aria-label="Thông báo" aria-haspopup="dialog" aria-expanded={isOpen} aria-controls={isOpen ? id : undefined}
         onClick={() => {
           if (isOpen) { closePanel(true); return; }
           const next = triggerRef.current ? getPanelPosition(triggerRef.current) : null;
@@ -115,7 +116,7 @@ export function MedicalNotificationBell() {
           className="fixed z-[60] flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xl outline-none">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2">
             <div className="min-w-0">
-              <h2 id={`${id}-heading`} className="text-sm font-semibold text-foreground">Thông báo sự cố</h2>
+              <h2 id={`${id}-heading`} className="text-sm font-semibold text-foreground">Thông báo</h2>
               {query.isFetching && data && <p className="mt-0.5 text-xs text-muted" role="status">Đang cập nhật...</p>}
             </div>
             <Button variant="ghost" size="sm" className="h-10 w-10 shrink-0 p-0" aria-label="Đóng thông báo" onClick={() => closePanel(true)}>
@@ -125,7 +126,7 @@ export function MedicalNotificationBell() {
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain" aria-busy={query.isFetching}>
             {query.isLoading ? <StatusMessage status="loading" title="Đang tải thông báo..." />
               : query.isError && !data ? <StatusMessage status="error" title="Không thể tải thông báo" message={query.error.message} onRetry={() => { void query.refetch(); }} />
-              : data?.items.length === 0 ? <StatusMessage status="empty" title="Chưa có thông báo sự cố" message="Thông báo sẽ xuất hiện khi giáo viên ghi nhận sự cố mới." />
+              : data?.items.length === 0 ? <StatusMessage status="empty" title="Chưa có thông báo" message="Thông báo sẽ xuất hiện khi giáo viên ghi nhận sự cố mới hoặc thực đơn tuần trùng thành phần gây dị ứng của trẻ." />
               : data && <>
                 {query.isError && <div role="alert" className="m-3 space-y-2 rounded-lg border border-danger-border bg-danger-bg p-3 text-xs text-danger">
                   <p className="break-words [overflow-wrap:anywhere]">Chưa thể cập nhật thông báo. {query.error.message}</p>
@@ -141,7 +142,7 @@ export function MedicalNotificationBell() {
                             <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3m0 4h.01M10.3 3.9 2.6 17.2A2 2 0 004.3 20h15.4a2 2 0 001.7-2.8L13.7 3.9a2 2 0 00-3.4 0z" />
                             </svg>
-                            <span className="line-clamp-1 break-words text-sm font-semibold text-foreground [overflow-wrap:anywhere]">Thông báo sự cố</span>
+                            <span className="line-clamp-1 break-words text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{medicalNotificationTitles[medicalNotificationKind(item.message)]}</span>
                           </div>
                           <span className="pt-0.5 text-xs text-muted"><time dateTime={item.createdAtUtc}>{timeFormatter.format(new Date(item.createdAtUtc))} - {dateFormatter.format(new Date(item.createdAtUtc))}</time></span>
                         </div>

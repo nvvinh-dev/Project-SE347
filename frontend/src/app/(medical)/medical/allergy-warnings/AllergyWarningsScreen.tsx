@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -20,7 +21,9 @@ function warningWeekStart(value: string) {
 
 export function AllergyWarningsScreen() {
   const editingByKeyboard = useRef(false);
-  const [week, setWeek] = useState(currentMenuWeek);
+  // ?week=yyyy-MM-dd (từ thông báo thực đơn trùng dị ứng) chọn tuần ban đầu; thiếu hoặc sai thì về tuần này.
+  const weekParam = useSearchParams().get("week");
+  const [week, setWeek] = useState(() => (weekParam && warningWeekStart(weekParam)) || currentMenuWeek());
   const query = useAllergyWarnings(week);
   const catalog = useAllergens();
   const { register, setValue, handleSubmit, formState: { errors } } = useForm<{ date: string }>({ defaultValues: { date: week }, mode: "onChange" });

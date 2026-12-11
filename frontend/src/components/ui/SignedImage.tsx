@@ -8,7 +8,7 @@ export interface SignedImageProps extends Omit<React.ImgHTMLAttributes<HTMLImage
   src?: string | null;
   /**
    * Callback xin URL ký hạn mới từ API theo id của module.
-   * Ví dụ: `() => apiClient.get(`/api/media/photos/${id}/url`).then(r => r.data.data.url)`
+   * Ví dụ: gọi lại route chi tiết của module (như `GET /api/incidents/{id}`) rồi trả `url` của đúng ảnh đó.
    * Component sẽ gọi hàm này khi:
    * - Không có `src` ban đầu (gọi 1 lần khi mount)
    * - URL ảnh bị lỗi (hết hạn) — gọi lại tối đa 1 lần rồi mới hiện ảnh dự phòng
