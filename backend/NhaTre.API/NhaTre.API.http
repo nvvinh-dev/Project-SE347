@@ -1,15 +1,15 @@
 @NhaTre.API_HostAddress = http://localhost:5015
 
 ### Đăng nhập — lấy token
-# Mật khẩu của tài khoản test trên database dùng chung. Database mới tạo thì Admin do
-# DbInitializer seed có mật khẩu Admin@123456
+# Điền mật khẩu tài khoản test của nhóm trước khi gửi, không commit mật khẩu đó.
+# Database mới tạo thì Admin do DbInitializer seed có mật khẩu Admin@123456
 # @name login
 POST {{NhaTre.API_HostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
   "email": "admin@nhatre.local",
-  "password": "test1234@"
+  "password": "<mật khẩu tài khoản test>"
 }
 
 ### Lấy thông tin tài khoản đang đăng nhập (dùng token của request trên)
