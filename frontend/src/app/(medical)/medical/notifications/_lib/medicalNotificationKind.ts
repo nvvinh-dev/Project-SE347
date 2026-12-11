@@ -1,3 +1,4 @@
+import { getWeekStart } from "@/lib/menu";
 import { formatIncidentNotification } from "./formatIncidentNotification";
 
 export type MedicalNotificationKind = "incident" | "menuAllergy" | "other";
@@ -8,6 +9,13 @@ export function medicalNotificationKind(message: string): MedicalNotificationKin
   if (formatIncidentNotification(message)) return "incident";
   if (message.startsWith("Thực đơn tuần từ ")) return "menuAllergy";
   return "other";
+}
+
+// Ngày đầu tuần trong câu "Thực đơn tuần từ dd/MM/yyyy ..." của MenuService, dạng yyyy-MM-dd;
+// câu không đúng mẫu hoặc ngày không hợp lệ thì trả null.
+export function menuAllergyWeekStart(message: string): string | null {
+  const match = /^Thực đơn tuần từ (\d{2})\/(\d{2})\/(\d{4}) /.exec(message);
+  return match ? getWeekStart(`${match[3]}-${match[2]}-${match[1]}`) : null;
 }
 
 export const medicalNotificationTitles: Record<MedicalNotificationKind, string> = {

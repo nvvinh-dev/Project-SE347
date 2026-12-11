@@ -12,7 +12,7 @@ import { Select } from "@/components/ui/Select";
 import { StatusMessage } from "@/components/ui/StatusMessage";
 import { useNotifications } from "@/hooks/useNotifications";
 import { formatIncidentNotification } from "./_lib/formatIncidentNotification";
-import { medicalNotificationKind, medicalNotificationTitles } from "./_lib/medicalNotificationKind";
+import { medicalNotificationKind, medicalNotificationTitles, menuAllergyWeekStart } from "./_lib/medicalNotificationKind";
 
 const timeFormatter = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayFormatter = new Intl.DateTimeFormat("vi-VN", {
@@ -233,17 +233,20 @@ export function NotificationsScreen() {
                   </details>}
                 </div>
                 </div>
-                <div className="flex shrink-0 justify-end border-t border-border bg-card p-4 sm:p-5">
+                {selectedKind !== "other" && <div className="flex shrink-0 justify-end border-t border-border bg-card p-4 sm:p-5">
                       {selectedKind === "menuAllergy"
                         ? <Button size="sm" className="min-h-10 whitespace-nowrap" aria-label="Xem cảnh báo dị ứng tuần" title="Xem cảnh báo dị ứng tuần"
-                          onClick={() => router.push("/medical/allergy-warnings")}>
+                          onClick={() => {
+                            const week = menuAllergyWeekStart(selected.message);
+                            router.push(week ? `/medical/allergy-warnings?week=${week}` : "/medical/allergy-warnings");
+                          }}>
                           Xem cảnh báo dị ứng tuần <span aria-hidden="true">→</span>
                         </Button>
                         : <Button size="sm" className="min-h-10 whitespace-nowrap" aria-label="Xem lịch sử sức khỏe" title="Xem lịch sử sức khỏe"
                           onClick={() => router.push("/medical/health-history")}>
                           Xem lịch sử sức khỏe <span aria-hidden="true">→</span>
                         </Button>}
-                </div>
+                </div>}
               </section>}
             </div>
           </>
