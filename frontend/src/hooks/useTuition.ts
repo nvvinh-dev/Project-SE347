@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiError } from "@/lib/axios";
-import { sortByVietnameseName } from "@/lib/childName";
+import { compareVietnameseNames, sortByVietnameseName } from "@/lib/vietnameseName";
 import type { ApiResponse } from "@/types/auth";
 import type {
   BulkInvoicePreviewResponse,
@@ -61,13 +61,19 @@ export function useSaveTuitionFee() {
   });
 }
 
-// Lấy toàn bộ hóa đơn (API sắp mới nhất trước) để lọc trạng thái và tìm kiếm tại chỗ.
+// Sắp theo tên trẻ; cùng một trẻ thì hóa đơn mới nhất trước.
+function sortInvoices(invoices: InvoiceResponse[]): InvoiceResponse[] {
+  return [...invoices].sort((a, b) => compareVietnameseNames(a.childFullName, b.childFullName)
+    || b.issuedAtUtc.localeCompare(a.issuedAtUtc));
+}
+
+// Lấy toàn bộ hóa đơn để lọc trạng thái và tìm kiếm tại chỗ.
 export function useInvoices() {
   return useApiQuery<InvoiceResponse[]>({
     queryKey: INVOICES_QUERY_KEY,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<ApiResponse<InvoiceResponse[]>>("/api/invoices", { signal });
-      return readData(response.data, response.status, "Không thể tải danh sách hóa đơn.");
+      return sortInvoices(readData(response.data, response.status, "Không thể tải danh sách hóa đơn."));
     },
   });
 }
@@ -83,7 +89,7 @@ export function useSaveInvoice() {
     },
     onSuccess: (saved) => {
       // Đưa ngay hóa đơn vừa lưu vào danh sách rồi tải lại ngầm, popup không phải chờ.
-      queryClient.setQueryData<InvoiceResponse[]>(INVOICES_QUERY_KEY, (invoices) => invoices && (
+      queryClient.setQueryData<InvoiceResponse[]>(INVOICES_QUERY_KEY, (invoices) => invoices && sortInvoices(
         invoices.some((invoice) => invoice.id === saved.id)
           ? invoices.map((invoice) => invoice.id === saved.id ? saved : invoice)
           : [saved, ...invoices]

@@ -1,6 +1,6 @@
 import { shiftMenuDate } from "@/lib/menu";
 import { ApiError } from "@/lib/axios";
-import { sortByVietnameseName } from "@/lib/childName";
+import { sortByVietnameseName } from "@/lib/vietnameseName";
 import type { Allergen } from "@/types/menu";
 
 export interface AllergyWarningChild {

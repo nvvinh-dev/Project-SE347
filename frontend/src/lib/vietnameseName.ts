@@ -1,4 +1,4 @@
-// Sắp như sổ lớp ở Việt Nam: so tên (chữ cuối) trước, trùng tên mới so họ và tên đệm;
+// Sắp họ tên như sổ lớp ở Việt Nam (trẻ, giáo viên): so tên (chữ cuối) trước, trùng tên mới so họ và tên đệm;
 // theo bảng chữ cái tiếng Việt (D trước Đ, O → Ô → Ơ). Backend trả theo cả họ tên nên frontend sắp lại.
 const vietnameseCollator = new Intl.Collator("vi");
 

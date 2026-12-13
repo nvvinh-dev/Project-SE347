@@ -4,7 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { apiClient, ApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
-import { compareVietnameseNames } from "@/lib/childName";
+import { compareVietnameseNames } from "@/lib/vietnameseName";
 import type { SchoolChild } from "@/types/health";
 
 // Mọi màn hình Y tế dùng cùng key; tách tài khoản để không dùng lại dữ liệu của phiên khác.

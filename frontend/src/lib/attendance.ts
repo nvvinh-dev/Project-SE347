@@ -1,5 +1,5 @@
 import { apiClient, ApiError } from "@/lib/axios";
-import { compareVietnameseNames, sortByVietnameseName } from "@/lib/childName";
+import { compareVietnameseNames, sortByVietnameseName } from "@/lib/vietnameseName";
 import type { ApiResponse } from "@/types/auth";
 import type { AttendanceHistoryFilter, AttendanceResponse, AttendanceStatus, CheckInRequest, HomeroomChildResponse } from "@/types/attendance";
 

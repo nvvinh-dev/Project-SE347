@@ -10,7 +10,7 @@ import { StatusMessage } from "@/components/ui/StatusMessage";
 import { Textarea } from "@/components/ui/Textarea";
 import { useChildren } from "@/hooks/useChildren";
 import { useSaveInvoice } from "@/hooks/useTuition";
-import { compareVietnameseNames } from "@/lib/childName";
+import { compareVietnameseNames } from "@/lib/vietnameseName";
 import {
   defaultInvoiceDescription,
   formatAmountInput,

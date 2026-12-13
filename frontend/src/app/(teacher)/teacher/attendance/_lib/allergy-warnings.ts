@@ -1,5 +1,5 @@
 import { apiClient, ApiError } from "@/lib/axios";
-import { sortByVietnameseName } from "@/lib/childName";
+import { sortByVietnameseName } from "@/lib/vietnameseName";
 import type { ApiResponse } from "@/types/auth";
 import { dataFrom } from "../../_lib/api-response";
 
