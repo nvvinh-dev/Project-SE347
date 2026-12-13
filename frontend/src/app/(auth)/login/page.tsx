@@ -140,7 +140,7 @@ export default function LoginPage() {
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               disabled={isSubmitting}
-              className={`block w-full rounded-lg border py-2 pl-3 pr-14 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`block w-full rounded-lg border py-2 pl-3 pr-11 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
                 errors.password ? "border-danger" : "border-border"
               }`}
               placeholder="••••••••"
@@ -155,9 +155,9 @@ export default function LoginPage() {
               aria-controls="password"
               aria-pressed={showPassword}
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded px-2 py-1 text-xs font-semibold text-muted transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
+              className="absolute right-2 top-1/2 flex -translate-y-1/2 cursor-pointer items-center rounded p-1.5 text-muted transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {showPassword ? "Ẩn" : "Hiện"}
+              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
             </button>
             </div>
             {errors.password && (
@@ -184,5 +184,28 @@ export default function LoginPage() {
         </form>
       </div>
     </main>
+  );
+}
+
+// Mắt mở: đang ẩn, bấm để hiện. Mắt gạch chéo: đang hiện, bấm để ẩn.
+function EyeIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10.6 5.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.5" />
+      <path d="M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+      <path d="M3 3l18 18" />
+    </svg>
   );
 }
