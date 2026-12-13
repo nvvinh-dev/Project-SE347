@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { useAuth } from "@/context/AuthContext";
@@ -39,6 +39,19 @@ export default function LoginPage() {
       router.replace("/");
     }
   }, [isLoading, token, user, router]);
+
+  function togglePassword() {
+    setShowPassword((shown) => !shown);
+  }
+
+  // Alt+F8 là phím tắt hiện mật khẩu có sẵn của Edge: chặn bản gốc và dùng chung hàm với nút
+  // để ô nhập và nhãn của nút luôn khớp nhau
+  function handlePasswordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.altKey && event.key === "F8") {
+      event.preventDefault();
+      togglePassword();
+    }
+  }
 
   async function onSubmit(data: LoginFormInputs) {
     // Che mật khẩu ngay khi gửi, giá trị vẫn giữ trong form để sửa và thử lại
@@ -149,6 +162,7 @@ export default function LoginPage() {
                 aria-invalid={Boolean(errors.password)}
                 // Ẩn nút hiện mật khẩu có sẵn của Edge để ô chỉ còn một nút con mắt
                 className="[&::-ms-reveal]:hidden"
+                onKeyDown={handlePasswordKeyDown}
                 placeholder="••••••••"
                 {...register("password", {
                   required: "Vui lòng nhập mật khẩu",
@@ -158,7 +172,7 @@ export default function LoginPage() {
                     variant="ghost"
                     size="sm"
                     className="-mr-2 size-9 p-0!"
-                    onClick={() => setShowPassword((shown) => !shown)}
+                    onClick={togglePassword}
                     disabled={isSubmitting}
                     aria-controls="password"
                     aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
