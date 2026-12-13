@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { apiClient, ApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
+import { compareVietnameseNames } from "@/lib/vietnameseName";
 import type { SchoolChild } from "@/types/health";
 
 // Mọi màn hình Y tế dùng cùng key; tách tài khoản để không dùng lại dữ liệu của phiên khác.
@@ -31,7 +32,12 @@ async function getSchoolChildren(signal?: AbortSignal): Promise<SchoolChild[]> {
     (child.healthNotes === null || typeof child.healthNotes === "string"))) {
     throw new ApiError("Dữ liệu phản hồi từ máy chủ không hợp lệ. Vui lòng tải lại dữ liệu.", null, response.status);
   }
-  return children;
+  return [...children].sort(compareByGivenName);
+}
+
+// Trùng cả họ tên thì trẻ lớn tuổi hơn đứng trước.
+function compareByGivenName(a: SchoolChild, b: SchoolChild): number {
+  return compareVietnameseNames(a.fullName, b.fullName) || a.dateOfBirth.localeCompare(b.dateOfBirth);
 }
 
 export function useSchoolChildren() {

@@ -10,6 +10,7 @@ import { StatusMessage } from "@/components/ui/StatusMessage";
 import { Textarea } from "@/components/ui/Textarea";
 import { useChildren } from "@/hooks/useChildren";
 import { useSaveInvoice } from "@/hooks/useTuition";
+import { compareVietnameseNames } from "@/lib/vietnameseName";
 import {
   defaultInvoiceDescription,
   formatAmountInput,
@@ -62,7 +63,7 @@ export function InvoiceFormModal({ invoice, fee, onClose, onSuccess }: InvoiceFo
   const childOptions = useMemo(() => {
     const options = (children.data ?? [])
       .map((child) => ({ value: child.id, label: child.fullName }))
-      .sort((a, b) => a.label.localeCompare(b.label, "vi"));
+      .sort((a, b) => compareVietnameseNames(a.label, b.label));
     // Trẻ của hóa đơn đang sửa vẫn hiện tên dù danh sách trẻ chưa tải được.
     if (invoice && !options.some((option) => option.value === invoice.childId)) {
       options.unshift({ value: invoice.childId, label: invoice.childFullName });

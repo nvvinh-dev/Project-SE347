@@ -1,10 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiError } from "@/lib/axios";
+import { compareVietnameseNames, sortByVietnameseName } from "@/lib/vietnameseName";
 import type { ApiResponse } from "@/types/auth";
 import type {
   BulkInvoicePreviewResponse,
   BulkInvoiceRequest,
   BulkInvoiceResponse,
+  BulkInvoiceSkippedChild,
   InvoiceRequest,
   InvoiceResponse,
   PaymentResponse,
@@ -60,13 +62,25 @@ export function useSaveTuitionFee() {
   });
 }
 
-// Lấy toàn bộ hóa đơn (API sắp mới nhất trước) để lọc trạng thái và tìm kiếm tại chỗ.
+// Sắp theo tên trẻ; cùng một trẻ thì hóa đơn mới nhất trước. So theo giá trị thời điểm, không so chuỗi:
+// .NET bỏ số 0 cuối phần giây lẻ nên "08:00:00.1Z" (100 ms) đứng sau "08:00:00.11Z" (110 ms) khi so chuỗi.
+function sortInvoices(invoices: InvoiceResponse[]): InvoiceResponse[] {
+  return [...invoices].sort((a, b) => compareVietnameseNames(a.childFullName, b.childFullName)
+    || Date.parse(b.issuedAtUtc) - Date.parse(a.issuedAtUtc));
+}
+
+// Xem trước và kết quả lập hàng loạt cùng thứ tự trẻ bị bỏ qua để Kế toán dễ đối chiếu.
+function sortSkipped<T extends { skipped: BulkInvoiceSkippedChild[] }>(response: T): T {
+  return { ...response, skipped: sortByVietnameseName(response.skipped ?? [], (child) => child.childFullName) };
+}
+
+// Lấy toàn bộ hóa đơn để lọc trạng thái và tìm kiếm tại chỗ.
 export function useInvoices() {
   return useApiQuery<InvoiceResponse[]>({
     queryKey: INVOICES_QUERY_KEY,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<ApiResponse<InvoiceResponse[]>>("/api/invoices", { signal });
-      return readData(response.data, response.status, "Không thể tải danh sách hóa đơn.");
+      return sortInvoices(readData(response.data, response.status, "Không thể tải danh sách hóa đơn."));
     },
   });
 }
@@ -82,7 +96,7 @@ export function useSaveInvoice() {
     },
     onSuccess: (saved) => {
       // Đưa ngay hóa đơn vừa lưu vào danh sách rồi tải lại ngầm, popup không phải chờ.
-      queryClient.setQueryData<InvoiceResponse[]>(INVOICES_QUERY_KEY, (invoices) => invoices && (
+      queryClient.setQueryData<InvoiceResponse[]>(INVOICES_QUERY_KEY, (invoices) => invoices && sortInvoices(
         invoices.some((invoice) => invoice.id === saved.id)
           ? invoices.map((invoice) => invoice.id === saved.id ? saved : invoice)
           : [saved, ...invoices]
@@ -109,7 +123,7 @@ export function usePreviewBulkInvoices() {
   return useApiMutation<BulkInvoicePreviewResponse, BulkInvoiceRequest>({
     mutationFn: async (data) => {
       const response = await apiClient.post<ApiResponse<BulkInvoicePreviewResponse>>("/api/invoices/bulk/preview", data);
-      return readData(response.data, response.status, "Không thể xem trước hóa đơn.");
+      return sortSkipped(readData(response.data, response.status, "Không thể xem trước hóa đơn."));
     },
     onError: (error) => {
       if (error.status !== 404) return;
@@ -124,7 +138,7 @@ export function useCreateBulkInvoices() {
   return useApiMutation<BulkInvoiceResponse, BulkInvoiceRequest>({
     mutationFn: async (data) => {
       const response = await apiClient.post<ApiResponse<BulkInvoiceResponse>>("/api/invoices/bulk", data);
-      return readData(response.data, response.status, "Không thể lập hóa đơn hàng loạt.");
+      return sortSkipped(readData(response.data, response.status, "Không thể lập hóa đơn hàng loạt."));
     },
     // Tải lại cả khi lỗi: backend có thể trả 500 sau khi đã lưu hóa đơn (lỗi lúc gửi thông báo).
     onSettled: (_data, error) => {

@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
+import { sortByVietnameseName } from "@/lib/vietnameseName";
 import type { ApiResponse } from "@/types/auth";
 import type { CreateTeacherRequest, TeacherAccountResponse, TeacherResponse } from "@/types/teachers";
 import { useApiMutation, useApiQuery } from "./useApiQuery";
@@ -13,7 +14,7 @@ export function useTeachers() {
     queryKey: TEACHERS_QUERY_KEY,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<ApiResponse<TeacherResponse[]>>("/api/teachers", { signal });
-      return response.data.data ?? [];
+      return sortByVietnameseName(response.data.data ?? [], (teacher) => teacher.fullName);
     },
   });
 }
@@ -40,7 +41,7 @@ export function useTeacherAccounts() {
       const response = await apiClient.get<ApiResponse<TeacherAccountResponse[]>>(
         "/api/teacher-accounts", { signal }
       );
-      return response.data.data ?? [];
+      return sortByVietnameseName(response.data.data ?? [], (account) => account.fullName);
     },
   });
 }

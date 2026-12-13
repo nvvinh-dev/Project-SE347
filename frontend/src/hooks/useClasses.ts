@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
+import { sortByVietnameseName } from "@/lib/vietnameseName";
 import { useApiQuery, useApiMutation } from "./useApiQuery";
 import type { ApiResponse } from "@/types/auth";
 import type {
@@ -125,7 +126,7 @@ export function useClassPlacements() {
     queryKey: CLASS_PLACEMENTS_QUERY_KEY,
     queryFn: async () => {
       const response = await apiClient.get<ApiResponse<ClassPlacementResponse[]>>("/api/class-placements");
-      return response.data.data ?? [];
+      return sortByVietnameseName(response.data.data ?? [], (child) => child.fullName);
     },
   });
 }

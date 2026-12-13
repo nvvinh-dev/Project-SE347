@@ -1,5 +1,6 @@
 import { shiftMenuDate } from "@/lib/menu";
 import { ApiError } from "@/lib/axios";
+import { sortByVietnameseName } from "@/lib/vietnameseName";
 import type { Allergen } from "@/types/menu";
 
 export interface AllergyWarningChild {
@@ -37,5 +38,5 @@ export function readWarningDays(value: unknown, weekStartDate: string): AllergyW
     value.some((day) => day.date !== shiftMenuDate(weekStartDate, day.dayOfWeek - 1))) {
     throw new ApiError("Ngày cảnh báo không khớp tuần đã chọn. Vui lòng tải lại.", null, null);
   }
-  return value;
+  return value.map((day: AllergyWarningDay) => ({ ...day, children: sortByVietnameseName(day.children, (child) => child.childFullName) }));
 }

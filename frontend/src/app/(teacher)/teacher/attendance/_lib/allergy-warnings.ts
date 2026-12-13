@@ -1,4 +1,5 @@
 import { apiClient, ApiError } from "@/lib/axios";
+import { sortByVietnameseName } from "@/lib/vietnameseName";
 import type { ApiResponse } from "@/types/auth";
 import { dataFrom } from "../../_lib/api-response";
 
@@ -45,7 +46,7 @@ export function readWarnings(value: unknown): AllergyWarning[] {
 }
 export async function getAllergyWarnings(signal?: AbortSignal) {
   const result = await apiClient.get<ApiResponse<unknown>>("/api/homeroom-allergy-warnings", { signal, timeout: 20_000 });
-  return readWarnings(dataFrom(result.data, result.status));
+  return sortByVietnameseName(readWarnings(dataFrom(result.data, result.status)), (warning) => warning.childFullName);
 }
 export async function acknowledgeAllergy(childId: string) {
   const result = await apiClient.post<ApiResponse<unknown>>("/api/allergy-acknowledgements", { childId }, { timeout: 20_000 });
