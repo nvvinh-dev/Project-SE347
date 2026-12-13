@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { apiClient, ApiError } from "@/lib/axios";
 import type { ApiResponse } from "@/types/auth";
+import { compareVietnameseNames } from "@/lib/childName";
 import type { SchoolChild } from "@/types/health";
 
 // Mọi màn hình Y tế dùng cùng key; tách tài khoản để không dùng lại dữ liệu của phiên khác.
@@ -34,20 +35,9 @@ async function getSchoolChildren(signal?: AbortSignal): Promise<SchoolChild[]> {
   return [...children].sort(compareByGivenName);
 }
 
-// Sắp như sổ lớp ở Việt Nam: so tên trước, trùng tên mới so họ và tên đệm; theo bảng chữ cái tiếng Việt.
-const vietnameseCollator = new Intl.Collator("vi");
-
-function splitName(fullName: string): { given: string; rest: string } {
-  const words = fullName.trim().split(/\s+/);
-  return { given: words[words.length - 1] ?? "", rest: words.slice(0, -1).join(" ") };
-}
-
+// Trùng cả họ tên thì trẻ lớn tuổi hơn đứng trước.
 function compareByGivenName(a: SchoolChild, b: SchoolChild): number {
-  const nameA = splitName(a.fullName);
-  const nameB = splitName(b.fullName);
-  return vietnameseCollator.compare(nameA.given, nameB.given)
-    || vietnameseCollator.compare(nameA.rest, nameB.rest)
-    || a.dateOfBirth.localeCompare(b.dateOfBirth);
+  return compareVietnameseNames(a.fullName, b.fullName) || a.dateOfBirth.localeCompare(b.dateOfBirth);
 }
 
 export function useSchoolChildren() {

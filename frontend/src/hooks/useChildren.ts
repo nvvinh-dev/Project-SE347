@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/axios";
+import { sortByVietnameseName } from "@/lib/childName";
 import { useApiMutation, useApiQuery } from "./useApiQuery";
 import type { ApiResponse } from "@/types/auth";
 import type {
@@ -21,7 +22,7 @@ export function useChildren() {
     queryKey: CHILDREN_QUERY_KEY,
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<ApiResponse<ChildResponse[]>>("/api/children", { signal });
-      return response.data.data ?? [];
+      return sortByVietnameseName(response.data.data ?? [], (child) => child.fullName);
     },
   });
 }

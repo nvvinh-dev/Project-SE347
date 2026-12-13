@@ -1,4 +1,5 @@
 import { apiClient, ApiError } from "@/lib/axios";
+import { compareVietnameseNames } from "@/lib/childName";
 import type { ApiResponse } from "@/types/auth";
 import type { AbsenceFollowUpResponse } from "@/types/attendance";
 
@@ -54,7 +55,10 @@ export async function getAbsencesToday(signal?: AbortSignal): Promise<AbsenceTod
     new Set(items.map((item) => item.attendanceId)).size !== items.length) {
     throw new ApiError("Danh sách liên hệ không hợp lệ. Vui lòng tải lại.", null, response.status);
   }
-  return items.map((item) => ({
+  // Giữ nhóm theo lớp như backend, trong cùng lớp sắp theo tên.
+  const vietnamese = new Intl.Collator("vi");
+  return [...items].sort((a, b) => vietnamese.compare(a.className ?? "", b.className ?? "") ||
+    compareVietnameseNames(a.childFullName ?? "", b.childFullName ?? "")).map((item) => ({
     ...item,
     childFullName: displayText(item.childFullName),
     className: displayText(item.className),

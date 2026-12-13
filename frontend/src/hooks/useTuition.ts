@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { apiClient, ApiError } from "@/lib/axios";
+import { sortByVietnameseName } from "@/lib/childName";
 import type { ApiResponse } from "@/types/auth";
 import type {
   BulkInvoicePreviewResponse,
@@ -109,7 +110,8 @@ export function usePreviewBulkInvoices() {
   return useApiMutation<BulkInvoicePreviewResponse, BulkInvoiceRequest>({
     mutationFn: async (data) => {
       const response = await apiClient.post<ApiResponse<BulkInvoicePreviewResponse>>("/api/invoices/bulk/preview", data);
-      return readData(response.data, response.status, "Không thể xem trước hóa đơn.");
+      const preview = readData(response.data, response.status, "Không thể xem trước hóa đơn.");
+      return { ...preview, skipped: sortByVietnameseName(preview.skipped ?? [], (child) => child.childFullName) };
     },
     onError: (error) => {
       if (error.status !== 404) return;

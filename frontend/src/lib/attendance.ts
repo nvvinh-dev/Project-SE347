@@ -1,4 +1,5 @@
 import { apiClient, ApiError } from "@/lib/axios";
+import { compareVietnameseNames, sortByVietnameseName } from "@/lib/childName";
 import type { ApiResponse } from "@/types/auth";
 import type { AttendanceHistoryFilter, AttendanceResponse, AttendanceStatus, CheckInRequest, HomeroomChildResponse } from "@/types/attendance";
 
@@ -21,14 +22,14 @@ export async function getAttendanceForDate(
     "/api/attendances",
     { params: { date }, signal },
   );
-  return readData(response.data, response.status);
+  return sortByVietnameseName(readData(response.data, response.status), (record) => record.childFullName);
 }
 
 export async function getHomeroomChildren(signal?: AbortSignal): Promise<HomeroomChildResponse[]> {
   const response = await apiClient.get<ApiResponse<HomeroomChildResponse[]>>(
     "/api/homeroom-children", { signal },
   );
-  return readData(response.data, response.status);
+  return sortByVietnameseName(readData(response.data, response.status), (child) => child.fullName);
 }
 
 export async function getAttendanceHistory(
@@ -38,7 +39,9 @@ export async function getAttendanceHistory(
   const response = await apiClient.get<ApiResponse<AttendanceResponse[]>>(
     "/api/attendances", { params: filter, signal },
   );
-  return readData(response.data, response.status);
+  // Giữ ngày mới nhất lên đầu như backend, trong cùng ngày sắp theo tên.
+  return [...readData(response.data, response.status)].sort((a, b) =>
+    b.attendanceDate.localeCompare(a.attendanceDate) || compareVietnameseNames(a.childFullName, b.childFullName));
 }
 
 export function formatAttendanceDate(date: string): string {
