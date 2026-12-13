@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, toApiError } from "@/lib/axios";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 interface LoginFormInputs {
   email: string;
@@ -39,6 +41,8 @@ export default function LoginPage() {
   }, [isLoading, token, user, router]);
 
   async function onSubmit(data: LoginFormInputs) {
+    // Che mật khẩu ngay khi gửi, giá trị vẫn giữ trong form để sửa và thử lại
+    setShowPassword(false);
     setServerError(null);
     setServerFieldErrors([]);
 
@@ -103,23 +107,24 @@ export default function LoginPage() {
             >
               Email
             </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              disabled={isSubmitting}
-              className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
-                errors.email ? "border-danger" : "border-border"
-              }`}
-              placeholder="ten@truong.edu.vn"
-              {...register("email", {
-                required: "Vui lòng nhập email",
-                pattern: {
-                  value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                  message: "Email không đúng định dạng",
-                },
-              })}
-            />
+            <div className="mt-1">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                disabled={isSubmitting}
+                error={errors.email?.message}
+                aria-invalid={Boolean(errors.email)}
+                placeholder="ten@truong.edu.vn"
+                {...register("email", {
+                  required: "Vui lòng nhập email",
+                  pattern: {
+                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                    message: "Email không đúng định dạng",
+                  },
+                })}
+              />
+            </div>
             {errors.email && (
               <p className="mt-1 text-xs text-danger">
                 {errors.email.message}
@@ -134,31 +139,34 @@ export default function LoginPage() {
             >
               Mật khẩu
             </label>
-            <div className="relative mt-1">
-            <input
-              id="password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="current-password"
-              disabled={isSubmitting}
-              className={`block w-full rounded-lg border py-2 pl-3 pr-11 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
-                errors.password ? "border-danger" : "border-border"
-              }`}
-              placeholder="••••••••"
-              {...register("password", {
-                required: "Vui lòng nhập mật khẩu",
-              })}
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((shown) => !shown)}
-              disabled={isSubmitting}
-              aria-controls="password"
-              aria-pressed={showPassword}
-              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              className="absolute right-2 top-1/2 flex -translate-y-1/2 cursor-pointer items-center rounded p-1.5 text-muted transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-            </button>
+            <div className="mt-1">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                disabled={isSubmitting}
+                error={errors.password?.message}
+                aria-invalid={Boolean(errors.password)}
+                // Ẩn nút hiện mật khẩu có sẵn của Edge để ô chỉ còn một nút con mắt
+                className="[&::-ms-reveal]:hidden"
+                placeholder="••••••••"
+                {...register("password", {
+                  required: "Vui lòng nhập mật khẩu",
+                })}
+                rightIcon={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="-mr-2 size-9 p-0!"
+                    onClick={() => setShowPassword((shown) => !shown)}
+                    disabled={isSubmitting}
+                    aria-controls="password"
+                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  >
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                  </Button>
+                }
+              />
             </div>
             {errors.password && (
               <p className="mt-1 text-xs text-danger">
