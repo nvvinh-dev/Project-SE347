@@ -31,7 +31,23 @@ async function getSchoolChildren(signal?: AbortSignal): Promise<SchoolChild[]> {
     (child.healthNotes === null || typeof child.healthNotes === "string"))) {
     throw new ApiError("Dữ liệu phản hồi từ máy chủ không hợp lệ. Vui lòng tải lại dữ liệu.", null, response.status);
   }
-  return children;
+  return [...children].sort(compareByGivenName);
+}
+
+// Sắp như sổ lớp ở Việt Nam: so tên trước, trùng tên mới so họ và tên đệm; theo bảng chữ cái tiếng Việt.
+const vietnameseCollator = new Intl.Collator("vi");
+
+function splitName(fullName: string): { given: string; rest: string } {
+  const words = fullName.trim().split(/\s+/);
+  return { given: words[words.length - 1] ?? "", rest: words.slice(0, -1).join(" ") };
+}
+
+function compareByGivenName(a: SchoolChild, b: SchoolChild): number {
+  const nameA = splitName(a.fullName);
+  const nameB = splitName(b.fullName);
+  return vietnameseCollator.compare(nameA.given, nameB.given)
+    || vietnameseCollator.compare(nameA.rest, nameB.rest)
+    || a.dateOfBirth.localeCompare(b.dateOfBirth);
 }
 
 export function useSchoolChildren() {
