@@ -17,6 +17,7 @@ export default function LoginPage() {
 
   const [serverError, setServerError] = useState<string | null>(null);
   const [serverFieldErrors, setServerFieldErrors] = useState<string[]>([]);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -133,12 +134,13 @@ export default function LoginPage() {
             >
               Mật khẩu
             </label>
+            <div className="relative mt-1">
             <input
               id="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               disabled={isSubmitting}
-              className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`block w-full rounded-lg border py-2 pl-3 pr-14 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
                 errors.password ? "border-danger" : "border-border"
               }`}
               placeholder="••••••••"
@@ -146,6 +148,18 @@ export default function LoginPage() {
                 required: "Vui lòng nhập mật khẩu",
               })}
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((shown) => !shown)}
+              disabled={isSubmitting}
+              aria-controls="password"
+              aria-pressed={showPassword}
+              aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+              className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded px-2 py-1 text-xs font-semibold text-muted transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {showPassword ? "Ẩn" : "Hiện"}
+            </button>
+            </div>
             {errors.password && (
               <p className="mt-1 text-xs text-danger">
                 {errors.password.message}
