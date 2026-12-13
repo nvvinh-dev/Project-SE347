@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { useAuth } from "@/context/AuthContext";
 import { ApiError, toApiError } from "@/lib/axios";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 
 interface LoginFormInputs {
   email: string;
@@ -17,6 +19,7 @@ export default function LoginPage() {
 
   const [serverError, setServerError] = useState<string | null>(null);
   const [serverFieldErrors, setServerFieldErrors] = useState<string[]>([]);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -37,7 +40,22 @@ export default function LoginPage() {
     }
   }, [isLoading, token, user, router]);
 
+  function togglePassword() {
+    setShowPassword((shown) => !shown);
+  }
+
+  // Alt+F8 là phím tắt hiện mật khẩu có sẵn của Edge: chặn bản gốc và dùng chung hàm với nút
+  // để ô nhập và nhãn của nút luôn khớp nhau
+  function handlePasswordKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.altKey && event.key === "F8") {
+      event.preventDefault();
+      togglePassword();
+    }
+  }
+
   async function onSubmit(data: LoginFormInputs) {
+    // Che mật khẩu ngay khi gửi, giá trị vẫn giữ trong form để sửa và thử lại
+    setShowPassword(false);
     setServerError(null);
     setServerFieldErrors([]);
 
@@ -102,23 +120,24 @@ export default function LoginPage() {
             >
               Email
             </label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              disabled={isSubmitting}
-              className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
-                errors.email ? "border-danger" : "border-border"
-              }`}
-              placeholder="ten@truong.edu.vn"
-              {...register("email", {
-                required: "Vui lòng nhập email",
-                pattern: {
-                  value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                  message: "Email không đúng định dạng",
-                },
-              })}
-            />
+            <div className="mt-1">
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                disabled={isSubmitting}
+                error={errors.email?.message}
+                aria-invalid={Boolean(errors.email)}
+                placeholder="ten@truong.edu.vn"
+                {...register("email", {
+                  required: "Vui lòng nhập email",
+                  pattern: {
+                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                    message: "Email không đúng định dạng",
+                  },
+                })}
+              />
+            </div>
             {errors.email && (
               <p className="mt-1 text-xs text-danger">
                 {errors.email.message}
@@ -133,19 +152,36 @@ export default function LoginPage() {
             >
               Mật khẩu
             </label>
-            <input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              disabled={isSubmitting}
-              className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm text-foreground bg-card shadow-sm transition-colors focus:outline-none focus:border-brand disabled:cursor-not-allowed disabled:opacity-50 ${
-                errors.password ? "border-danger" : "border-border"
-              }`}
-              placeholder="••••••••"
-              {...register("password", {
-                required: "Vui lòng nhập mật khẩu",
-              })}
-            />
+            <div className="mt-1">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                disabled={isSubmitting}
+                error={errors.password?.message}
+                aria-invalid={Boolean(errors.password)}
+                // Ẩn nút hiện mật khẩu có sẵn của Edge để ô chỉ còn một nút con mắt
+                className="[&::-ms-reveal]:hidden"
+                onKeyDown={handlePasswordKeyDown}
+                placeholder="••••••••"
+                {...register("password", {
+                  required: "Vui lòng nhập mật khẩu",
+                })}
+                rightIcon={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="-mr-2 size-9 p-0!"
+                    onClick={togglePassword}
+                    disabled={isSubmitting}
+                    aria-controls="password"
+                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  >
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                  </Button>
+                }
+              />
+            </div>
             {errors.password && (
               <p className="mt-1 text-xs text-danger">
                 {errors.password.message}
@@ -170,5 +206,28 @@ export default function LoginPage() {
         </form>
       </div>
     </main>
+  );
+}
+
+// Mắt mở: đang ẩn, bấm để hiện. Mắt gạch chéo: đang hiện, bấm để ẩn.
+function EyeIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+      strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10.6 5.1A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-2.6 3.5" />
+      <path d="M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+      <path d="M3 3l18 18" />
+    </svg>
   );
 }
